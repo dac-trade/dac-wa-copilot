@@ -14,7 +14,7 @@
     WAT.prefs.fillLanguages($(id));
   }
   for (const adapter of WAT.crm.list()) {
-    $("crmAdapterId").add(new Option(adapter.name, adapter.id));
+    $("crmAdapterId").add(new Option(adapter.nameKey ? t(adapter.nameKey) : adapter.name, adapter.id));
   }
 
   // Tab switching

@@ -28,6 +28,7 @@
   const adapter = {
     id: "local",
     name: "Local Browser Storage (Zero-Backend · Export CSV/JSON)",
+    nameKey: "crmAdapterLocal",
     STORAGE_KEY,
     toCsv,
     toJson,

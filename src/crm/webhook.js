@@ -32,6 +32,7 @@
   const adapter = {
     id: "webhook",
     name: "Custom Webhook / REST CRM (n8n / Make / Zapier / Custom API)",
+    nameKey: "crmAdapterWebhook",
     renderPayloadTemplate,
     async saveCustomer({ customer, config, token, requestId, destination, fetchImpl = fetch, checkPermission }) {
       const endpoint = String(config?.endpoint || "").trim();

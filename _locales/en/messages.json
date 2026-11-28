@@ -134,6 +134,12 @@
   "crmAdapterLabel": {
     "message": "Customer Storage / CRM Target"
   },
+  "crmAdapterLocal": {
+    "message": "Local Browser Storage (Zero-Backend · Export CSV/JSON)"
+  },
+  "crmAdapterWebhook": {
+    "message": "Custom Webhook / REST CRM (n8n / Make / Zapier / Custom API)"
+  },
   "crmEndpointLabel": {
     "message": "Webhook / CRM Endpoint (HTTPS)"
   },

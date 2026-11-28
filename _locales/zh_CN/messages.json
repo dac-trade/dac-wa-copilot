@@ -134,6 +134,12 @@
   "crmAdapterLabel": {
     "message": "客户数据去向"
   },
+  "crmAdapterLocal": {
+    "message": "浏览器本地保存（免后端 · 支持导出 CSV / JSON）"
+  },
+  "crmAdapterWebhook": {
+    "message": "自定义 Webhook / CRM 接口（支持飞书 / n8n / 自建系统）"
+  },
   "crmEndpointLabel": {
     "message": "Webhook / CRM 接口地址 (HTTPS)"
   },
