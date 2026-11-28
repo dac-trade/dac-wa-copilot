@@ -3,6 +3,7 @@ importScripts(
   "../shared/utils.js",
   "../shared/secrets.js",
   "../shared/summary.js",
+  "../shared/reply-suggest.js",
   "../providers/registry.js",
   "../providers/openai-compatible.js",
   "../providers/gemini.js",
@@ -151,6 +152,68 @@ async function handleSummarizeChat(msg) {
   return { memory };
 }
 
+async function handleSuggestReplies(msg) {
+  const messages = Array.isArray(msg.messages) ? msg.messages : [];
+  if (messages.length === 0 && !String(msg.intent || "").trim()) {
+    throw new Error("No recent messages found in this chat. Enter an intent or open an active conversation.");
+  }
+
+  const prefs = await getPrefs();
+  const providerId = prefs.providerId;
+  const provider = WAT.providers.get(providerId);
+  if (!provider) {
+    throw new Error(`Unknown provider: ${providerId}`);
+  }
+  if (providerId === "deepl") {
+    throw new Error("AI Reply Suggestions require an LLM provider (e.g. DeepSeek, OpenAI, Qwen, Gemini, Claude). DeepL only supports translation.");
+  }
+
+  const providerConfig = prefs.providerConfigs?.[providerId] || {};
+  const apiKey = await WAT.secrets.getSecret(`apiKey:${providerId}`, prefs.credentialStorage);
+  if (!apiKey && !provider.isKeyOptional(providerConfig)) {
+    throw new Error("Please open extension Settings and enter your API Key.");
+  }
+
+  const endpoint = provider.buildEndpoint(providerConfig, apiKey);
+  const url = WAT.utils.validateEndpointUrl(endpoint, { allowLocalHttp: provider.allowLocalHttp });
+  const hasPerm = await chrome.permissions.contains({ origins: [url.origin + "/*"] });
+  if (!hasPerm) {
+    throw new Error(`Permission required for ${url.origin}. Please re-save in Settings.`);
+  }
+
+  const replyLang = msg.replyLanguage || prefs.replyLanguage;
+  const readLang = msg.readLanguage || prefs.readLanguage;
+  const replyLangName = WAT.prefs.languages[replyLang]?.[1] || "English";
+  const readLangName = WAT.prefs.languages[readLang]?.[1] || "Simplified Chinese";
+  const uiLocale = chrome.i18n?.getUILanguage?.() || "en";
+
+  const { systemPrompt, userText } = WAT.replySuggest.buildReplySuggestPrompt({
+    messages,
+    memory: msg.memory || null,
+    replyLanguageName: replyLangName,
+    readLanguageName: readLangName,
+    intent: msg.intent || "",
+    customPrompt: prefs.customPrompt,
+    uiLocale
+  });
+
+  const raw = await provider.translate(
+    {
+      text: userText,
+      systemPrompt,
+      signal: AbortSignal.timeout(45000)
+    },
+    providerConfig,
+    apiKey || ""
+  );
+
+  const suggestions = WAT.replySuggest.parseReplySuggestions(raw.text);
+  if (!suggestions.length) {
+    throw new Error("Model did not return reply suggestions. Please retry.");
+  }
+  return { suggestions };
+}
+
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id) return;
 
@@ -163,6 +226,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     if (message.kind === "settings") task = chrome.runtime.openOptionsPage();
     else if (message.kind === "translate") task = handleTranslate(message);
     else if (message.kind === "summarizeChat") task = handleSummarizeChat(message);
+    else if (message.kind === "suggestReplies") task = handleSuggestReplies(message);
     else if (message.kind === "createCustomer") task = handleCreateCustomer(message);
     else return;
   } else if (isExtensionPage && message.kind === "testTranslate") {

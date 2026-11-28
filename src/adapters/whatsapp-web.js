@@ -177,6 +177,73 @@
     return collected.slice(-limit);
   }
 
+  function selectAllInEditor(target) {
+    target.focus();
+    document.execCommand("selectAll", false, null);
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || !target.contains(selection.anchorNode)) {
+      const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+      let first = null;
+      let last = null;
+      let node;
+      while ((node = walker.nextNode())) {
+        if (!first) first = node;
+        last = node;
+      }
+      const range = document.createRange();
+      if (first && last) {
+        range.setStart(first, 0);
+        range.setEnd(last, last.nodeValue.length);
+      } else {
+        range.selectNodeContents(target);
+      }
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    document.dispatchEvent(new Event("selectionchange"));
+  }
+
+  const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+
+  async function replaceEditorText(target, text) {
+    if (!target) return false;
+    // 1. Focus first and let Lexical finish restoring its saved caret.
+    target.focus();
+    await nextFrame();
+
+    // 2. Select all text and let Lexical sync its internal RangeSelection.
+    selectAllInEditor(target);
+    await nextFrame();
+
+    // 3. Explicitly clear existing draft text before inserting new text.
+    if (extractPlainText(target)) {
+      document.execCommand("delete", false, null);
+      await nextFrame();
+      if (extractPlainText(target)) {
+        selectAllInEditor(target);
+        await nextFrame();
+        target.dispatchEvent(
+          new InputEvent("beforeinput", { inputType: "deleteContentBackward", bubbles: true, cancelable: true })
+        );
+        document.execCommand("delete", false, null);
+        await nextFrame();
+      }
+    }
+
+    // 4. Insert the replacement text into the cleared editor.
+    const transfer = new DataTransfer();
+    transfer.setData("text/plain", text);
+    const paste = new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true });
+    target.dispatchEvent(paste);
+    await nextFrame();
+
+    if (!extractPlainText(target)) {
+      document.execCommand("insertText", false, text);
+      await nextFrame();
+    }
+    return extractPlainText(target) === text;
+  }
+
   WAT.wa = {
     OWN_ATTR,
     SELECTORS,
@@ -189,7 +256,8 @@
     getComposerElements,
     getActiveChatInfo,
     getSelectedMessageText,
-    getRecentMessages
+    getRecentMessages,
+    replaceEditorText
   };
 
   if (typeof module !== "undefined" && module.exports) {

@@ -263,6 +263,36 @@
   "barMemory": {
     "message": "Memory"
   },
+  "barSuggest": {
+    "message": "AI Reply"
+  },
+  "suggestModalTitle": {
+    "message": "AI Reply Suggestions"
+  },
+  "suggestLangBadge": {
+    "message": "Target: $1"
+  },
+  "suggestMemoryLinked": {
+    "message": "Memory linked"
+  },
+  "suggestIntentPlaceholder": {
+    "message": "Optional: add your intent (e.g., min $14, excl. shipping, 7-day lead time)…"
+  },
+  "suggestRegenBtn": {
+    "message": "Regenerate"
+  },
+  "suggestLoadingBtn": {
+    "message": "Thinking…"
+  },
+  "suggestLoadingHint": {
+    "message": "Drafting 3 tailored reply options from chat context…"
+  },
+  "suggestUseBtn": {
+    "message": "Insert into Chat"
+  },
+  "suggestNoMessages": {
+    "message": "No text messages found. Type your intent above to draft replies."
+  },
   "memoryModalTitle": {
     "message": "AI Customer Memory"
   },

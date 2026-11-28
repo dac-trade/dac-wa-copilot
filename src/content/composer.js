@@ -35,6 +35,7 @@
         <label><input type="checkbox" id="autoDraft">${t("barAutoDraft")}</label>
         <button type="button" class="action" id="run">${t("barTranslateDraft")}</button></div>
       <label>${t("barPosition")}<select id="draftPosition"><option value="above">${t("posAbove")}</option><option value="below">${t("posBelow")}</option></select></label>
+      <button type="button" id="suggest">${t("barSuggest")}</button>
       <button type="button" id="memory">${t("barMemory")}</button>
       <button type="button" id="customer">${t("barCustomer")}</button>
       <button type="button" id="brand" class="brand-badge" title="${t("panelSettings")}">${BRAND_SVG}<span>DaC WA Copilot</span></button>
@@ -45,6 +46,7 @@
     const q = selector => root.querySelector(selector);
     const runButton = q("#run");
     const applyButton = q("#apply");
+    const suggestButton = q("#suggest");
     const memoryButton = q("#memory");
     const customerButton = q("#customer");
     const output = q("output");
@@ -235,100 +237,50 @@
       if (event.isTrusted) translateDraft();
     };
 
-    function selectAllInEditor(target) {
-      target.focus();
-      document.execCommand("selectAll", false, null);
-      const selection = window.getSelection();
-      if (!selection || selection.isCollapsed || !target.contains(selection.anchorNode)) {
-        const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
-        let first = null;
-        let last = null;
-        let node;
-        while ((node = walker.nextNode())) {
-          if (!first) first = node;
-          last = node;
-        }
-        const range = document.createRange();
-        if (first && last) {
-          range.setStart(first, 0);
-          range.setEnd(last, last.nodeValue.length);
-        } else {
-          range.selectNodeContents(target);
-        }
-        selection.removeAllRanges();
-        selection.addRange(range);
-      }
-      document.dispatchEvent(new Event("selectionchange"));
-    }
-
-    const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
-
-    applyButton.onclick = async event => {
-      if (!event.isTrusted || applying) return;
+    async function applyTextToEditor(text) {
+      if (applying || !text) return false;
       sync();
-      if (!result || !editor) return;
+      if (!editor) return false;
       const target = editor;
-      const text = result;
       const initialChat = chat;
-      const original = draft;
-      if (text === original) {
+      if (text === draft) {
         appliedText = text;
         result = error = "";
         render();
-        return;
+        return true;
       }
 
       applying = true;
       applyButton.disabled = true;
       try {
-        // 1. Focus first and let Lexical finish restoring its saved caret.
-        target.focus();
-        await nextFrame();
-        if (editor !== target || chat !== initialChat) return;
-
-        // 2. Select all text and let Lexical sync its internal RangeSelection.
-        selectAllInEditor(target);
-        await nextFrame();
-        if (editor !== target || chat !== initialChat) return;
-
-        // 3. Explicitly clear original text before inserting translation.
-        document.execCommand("delete", false, null);
-        await nextFrame();
-        if (wa.extractPlainText(target)) {
-          selectAllInEditor(target);
-          await nextFrame();
-          target.dispatchEvent(
-            new InputEvent("beforeinput", { inputType: "deleteContentBackward", bubbles: true, cancelable: true })
-          );
-          document.execCommand("delete", false, null);
-          await nextFrame();
-        }
-        if (editor !== target || chat !== initialChat) return;
-
-        // 4. Insert the translation into the cleared editor.
         appliedText = text;
-        const transfer = new DataTransfer();
-        transfer.setData("text/plain", text);
-        const paste = new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true });
-        target.dispatchEvent(paste);
-        await nextFrame();
-
-        if (!wa.extractPlainText(target)) {
-          document.execCommand("insertText", false, text);
-          await nextFrame();
-        }
+        await wa.replaceEditorText(target, text);
       } finally {
         applying = false;
         applyButton.disabled = false;
-        const finalValue = wa.extractPlainText(target);
-        draft = finalValue;
-        if (finalValue === text) {
-          appliedText = text;
-          result = error = "";
-        } else {
-          appliedText = "";
+        if (editor === target && chat === initialChat) {
+          const finalValue = wa.extractPlainText(target);
+          draft = finalValue;
+          if (finalValue === text) {
+            appliedText = text;
+            result = error = "";
+          } else {
+            appliedText = "";
+          }
+          render();
         }
-        render();
+      }
+      return draft === text;
+    }
+
+    applyButton.onclick = async event => {
+      if (!event.isTrusted || applying || !result) return;
+      await applyTextToEditor(result);
+    };
+
+    suggestButton.onclick = event => {
+      if (event.isTrusted) {
+        WAT.openReplySuggestModal(ui, prefs, text => applyTextToEditor(text));
       }
     };
 

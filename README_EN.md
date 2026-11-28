@@ -16,6 +16,9 @@ A lightweight, zero-dependency, Manifest V3 browser extension for **WhatsApp Web
     - **Anthropic Claude** (`claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`)
     - **OpenRouter**, **DeepL (Free / Pro)**, **Ollama (Local LLM)**, and **Custom OpenAI-Compatible API**
   - Independent API key storage per provider, one-click **Test Translation**, and custom tone/glossary prompt support.
+- **AI Reply Suggestions (Context & Memory Aware)**
+  - Reads the last 30 messages + saved customer memory (previous quotes & floor-price notes) to draft **3 natural WhatsApp reply options** in the chat's target language, each paired with a translation in your reading language.
+  - Supports typing a quick intent override (e.g., `"min $14, excl. shipping, 7 days"`) and one-click **Insert into Chat**.
 - **AI Customer Memory (Never Forget Quotes Again)**
   - One-click structured extraction from recent chat messages: **follow-up stage**, **quotes given**, **summary**, **interested products & specs**, **customer requirements/concerns**, **next follow-up step**, and detected company/email/country.
   - Saved locally per chat — when you reopen a chat days later, the toolbar automatically highlights the stage badge (e.g., `Memory · Quoted`) for instant, zero-token recall.

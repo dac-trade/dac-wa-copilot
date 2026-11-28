@@ -263,6 +263,36 @@
   "barMemory": {
     "message": "客户记忆"
   },
+  "barSuggest": {
+    "message": "AI 回复"
+  },
+  "suggestModalTitle": {
+    "message": "AI 回复建议"
+  },
+  "suggestLangBadge": {
+    "message": "目标语言：$1"
+  },
+  "suggestMemoryLinked": {
+    "message": "已结合客户记忆"
+  },
+  "suggestIntentPlaceholder": {
+    "message": "可选：输入回复要点（如：最低 $14，不包邮，7 天交货）…"
+  },
+  "suggestRegenBtn": {
+    "message": "重新生成"
+  },
+  "suggestLoadingBtn": {
+    "message": "生成中…"
+  },
+  "suggestLoadingHint": {
+    "message": "AI 正在结合聊天上下文生成 3 条外贸回复建议…"
+  },
+  "suggestUseBtn": {
+    "message": "填入输入框"
+  },
+  "suggestNoMessages": {
+    "message": "当前聊天暂无文字消息，请在上方输入想回复的要点后再生成。"
+  },
   "memoryModalTitle": {
     "message": "AI 客户记忆"
   },
