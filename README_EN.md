@@ -1,6 +1,6 @@
 # DaC WA Copilot (大C外贸助手) · Open-Source WhatsApp Web AI Translator & CRM
 
-[简体中文](./README.md) | [Privacy Policy](./PRIVACY.md) | [Contributing](./CONTRIBUTING.md) | [Download Release](https://github.com/shileihu19-hub/dac-wa-copilot/releases/latest)
+[简体中文](./README.md) | [Privacy Policy](./PRIVACY.md) | [Contributing](./CONTRIBUTING.md) | [Download Release](https://github.com/dac-trade/dac-wa-copilot/releases/latest)
 
 A lightweight, zero-dependency, Manifest V3 browser extension for **WhatsApp Web** built for international trade & cross-border teams: inline message translation, live draft reply translation, **AI customer memory (quote & requirement recall)**, and pluggable customer filing.
 
@@ -36,7 +36,7 @@ A lightweight, zero-dependency, Manifest V3 browser extension for **WhatsApp Web
 
 ## Installation
 
-1. Download the latest `dac-wa-copilot-v*.zip` from [GitHub Releases](https://github.com/shileihu19-hub/dac-wa-copilot/releases/latest) and unzip it (or clone this repo).
+1. Download the latest `dac-wa-copilot-v*.zip` from [GitHub Releases](https://github.com/dac-trade/dac-wa-copilot/releases/latest) and unzip it (or clone this repo).
 2. Open `chrome://extensions` (Chrome) or `edge://extensions` (Edge) and enable **Developer mode**.
 3. Click **Load unpacked** and select the folder containing `manifest.json`.
 4. Click the extension icon → pick an AI provider & model → enter your API key → click **Test Translation**.

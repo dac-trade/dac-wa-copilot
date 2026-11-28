@@ -1,6 +1,6 @@
 # 大C外贸助手（DaC WA Copilot）· 开源 WhatsApp 网页版 AI 翻译与客户记忆插件
 
-[English](./README_EN.md) | [隐私声明](./PRIVACY.md) | [贡献指南](./CONTRIBUTING.md) | [下载安装包](https://github.com/shileihu19-hub/dac-wa-copilot/releases/latest)
+[English](./README_EN.md) | [隐私声明](./PRIVACY.md) | [贡献指南](./CONTRIBUTING.md) | [下载安装包](https://github.com/dac-trade/dac-wa-copilot/releases/latest)
 
 一款专为外贸与跨境团队打造的轻量级、零构建依赖 **Manifest V3** 浏览器扩展：提供 **WhatsApp Web** 消息内联翻译、回复草稿实时翻译、**AI 客户记忆（报价/需求提取）** 以及可选的通用客户建档能力。
 
@@ -35,7 +35,7 @@
 
 ## 安装与使用
 
-1. 前往 [Releases 页面](https://github.com/shileihu19-hub/dac-wa-copilot/releases/latest) 下载最新的 `dac-wa-copilot-v*.zip` 并解压（或直接克隆本仓库）。
+1. 前往 [Releases 页面](https://github.com/dac-trade/dac-wa-copilot/releases/latest) 下载最新的 `dac-wa-copilot-v*.zip` 并解压（或直接克隆本仓库）。
 2. 打开 Chrome `chrome://extensions` 或 Edge `edge://extensions`，开启右上角 **开发者模式**。
 3. 点击 **加载已解压的扩展程序**，选择解压后的文件夹（包含 `manifest.json`）。
 4. 点击浏览器工具栏扩展图标打开设置页，选择 AI 平台与模型，填入 API Key，点 **测试翻译** 验证连通性。
