@@ -95,11 +95,18 @@
             <select id="crmAdapterId"></select>
 
             <div id="crmLocalSection">
-              <p id="crmLocalStats" class="hint"></p>
-              <div class="actions" style="margin-top:10px">
+              <div class="local-head">
+                <p id="crmLocalStats" class="hint"></p>
+                <button type="button" id="openFullCrmBtn" class="link-btn" data-i18n="crmOpenFullPage">Full View ↗</button>
+              </div>
+              <div class="actions" style="margin-top:8px">
                 <button type="button" id="exportCsvBtn" data-i18n="crmExportCsv">Export CSV</button>
                 <button type="button" id="exportJsonBtn" data-i18n="crmExportJson">Export JSON</button>
                 <button type="button" id="clearLocalBtn" class="danger" data-i18n="crmClearLocal">Clear Local Records</button>
+              </div>
+              <div id="crmListWrap" class="crm-list-wrap">
+                <input id="crmSearchInput" type="search" autocomplete="off" data-i18n-placeholder="crmSearchPlaceholder">
+                <div id="crmLocalList" class="crm-list"></div>
               </div>
             </div>
 

@@ -185,6 +185,24 @@
   "crmClearLocal": {
     "message": "Clear Local Records"
   },
+  "crmSearchPlaceholder": {
+    "message": "Search name, phone, company, country, or notes…"
+  },
+  "crmLocalEmpty": {
+    "message": "No local customer records yet. Click \"Save Lead\" in WhatsApp Web to add one."
+  },
+  "crmSearchEmpty": {
+    "message": "No matching customer records."
+  },
+  "crmDeleteItem": {
+    "message": "Delete"
+  },
+  "crmClearConfirm": {
+    "message": "Clear all local customer records? This cannot be undone—consider exporting CSV first."
+  },
+  "crmOpenFullPage": {
+    "message": "Full View ↗"
+  },
   "btnTranslate": {
     "message": "Translate"
   },

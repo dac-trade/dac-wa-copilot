@@ -394,4 +394,122 @@ button:disabled {
 #updateStatus:empty {
   display: none;
 }
+
+/* Local CRM Customer List */
+.local-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+.local-head .hint { margin: 0; }
+.crm-list-wrap {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.crm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.crm-empty {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 16px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+.crm-item {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.crm-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.crm-item-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.crm-item-name {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.crm-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.crm-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.crm-item-meta a {
+  color: var(--primary);
+  text-decoration: none;
+  font-weight: 500;
+}
+.crm-item-meta a:hover { text-decoration: underline; }
+.crm-item-inquiry {
+  font-size: 12px;
+  color: var(--fg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 6px 8px;
+  margin-top: 3px;
+  max-height: 92px;
+  overflow-y: auto;
+}
+.crm-item-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.crm-del-btn {
+  background: transparent;
+  color: var(--danger-fg);
+  padding: 2px 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 6px;
+}
+.crm-del-btn:hover {
+  background: var(--danger-bg);
+}
+@media (min-width: 720px) {
+  main { max-width: 680px; padding: 28px 24px 40px; }
+  .crm-list { max-height: 58vh; }
+}
 [hidden] { display: none !important; }

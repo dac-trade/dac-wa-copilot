@@ -105,14 +105,126 @@
     $("crmDisconnectBtn").hidden = adapterId !== "webhook" || !prefs.crmConfig.endpoint;
   }
 
+  let localRecordsCache = [];
+
+  function renderLocalCrmList() {
+    const listEl = $("crmLocalList");
+    const query = $("crmSearchInput").value.trim().toLowerCase();
+    listEl.textContent = "";
+
+    if (!localRecordsCache.length) {
+      const empty = document.createElement("div");
+      empty.className = "crm-empty";
+      empty.textContent = t("crmLocalEmpty");
+      listEl.append(empty);
+      return;
+    }
+
+    const filtered = [...localRecordsCache]
+      .reverse()
+      .filter(r => {
+        if (!query) return true;
+        return [r.name, r.whatsapp, r.company, r.country, r.email, r.inquiry, r.customer_id]
+          .some(v => String(v || "").toLowerCase().includes(query));
+      });
+
+    if (!filtered.length) {
+      const empty = document.createElement("div");
+      empty.className = "crm-empty";
+      empty.textContent = t("crmSearchEmpty");
+      listEl.append(empty);
+      return;
+    }
+
+    for (const r of filtered) {
+      const card = document.createElement("div");
+      card.className = "crm-item";
+
+      const head = document.createElement("div");
+      head.className = "crm-item-head";
+
+      const titleWrap = document.createElement("div");
+      titleWrap.className = "crm-item-title";
+      const nameEl = document.createElement("span");
+      nameEl.className = "crm-item-name";
+      nameEl.textContent = r.name || r.whatsapp;
+      titleWrap.append(nameEl);
+      if (r.country) {
+        const badge = document.createElement("span");
+        badge.className = "crm-badge";
+        badge.textContent = r.country;
+        titleWrap.append(badge);
+      }
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "crm-del-btn";
+      delBtn.textContent = t("crmDeleteItem");
+      delBtn.onclick = async () => {
+        const localAdapter = WAT.crm.get("local");
+        const next = localRecordsCache.filter(item => item.customer_id !== r.customer_id);
+        await chrome.storage.local.set({ [localAdapter.STORAGE_KEY]: next });
+        await refreshLocalCrmStats();
+      };
+
+      head.append(titleWrap, delBtn);
+      card.append(head);
+
+      const meta = document.createElement("div");
+      meta.className = "crm-item-meta";
+      if (r.whatsapp) {
+        const waLink = document.createElement("a");
+        const digits = String(r.whatsapp).replace(/\D/g, "");
+        waLink.href = `https://wa.me/${digits}`;
+        waLink.target = "_blank";
+        waLink.rel = "noreferrer";
+        waLink.textContent = r.whatsapp;
+        meta.append(waLink);
+      }
+      if (r.company) {
+        const comp = document.createElement("span");
+        comp.textContent = r.company;
+        meta.append(comp);
+      }
+      if (r.email) {
+        const mail = document.createElement("span");
+        mail.textContent = r.email;
+        meta.append(mail);
+      }
+      card.append(meta);
+
+      if (r.inquiry) {
+        const inq = document.createElement("div");
+        inq.className = "crm-item-inquiry";
+        inq.textContent = r.inquiry;
+        card.append(inq);
+      }
+
+      const foot = document.createElement("div");
+      foot.className = "crm-item-foot";
+      const idSpan = document.createElement("span");
+      idSpan.textContent = r.customer_id || "";
+      const timeSpan = document.createElement("span");
+      const d = r.created_at ? new Date(r.created_at) : null;
+      timeSpan.textContent = d && !isNaN(d) ? d.toLocaleString() : "";
+      foot.append(idSpan, timeSpan);
+      card.append(foot);
+
+      listEl.append(card);
+    }
+  }
+
   async function refreshLocalCrmStats() {
     const localAdapter = WAT.crm.get("local");
     const data = await chrome.storage.local.get(localAdapter.STORAGE_KEY);
-    const count = Array.isArray(data[localAdapter.STORAGE_KEY]) ? data[localAdapter.STORAGE_KEY].length : 0;
+    localRecordsCache = Array.isArray(data[localAdapter.STORAGE_KEY]) ? data[localAdapter.STORAGE_KEY] : [];
+    const count = localRecordsCache.length;
     $("crmLocalStats").textContent = t("crmLocalStats", String(count));
     $("exportCsvBtn").disabled = count === 0;
     $("exportJsonBtn").disabled = count === 0;
     $("clearLocalBtn").disabled = count === 0;
+    $("crmSearchInput").hidden = count === 0;
+    renderLocalCrmList();
   }
 
   async function refreshCrmTokenInfo() {
@@ -360,7 +472,26 @@
     downloadFile(`whatsapp-customers-${new Date().toISOString().slice(0, 10)}.json`, localAdapter.toJson(records), "application/json;charset=utf-8");
   };
 
+  $("crmSearchInput").oninput = renderLocalCrmList;
+
+  $("openFullCrmBtn").onclick = () => {
+    window.open(chrome.runtime.getURL("src/options/settings.html#crm"), "_blank");
+  };
+
+  if (location.hash === "#crm") {
+    const crmTab = document.querySelector('.tabs button[data-tab="crm"]');
+    crmTab?.click();
+  }
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    const localAdapter = WAT.crm.get("local");
+    if (area === "local" && changes[localAdapter.STORAGE_KEY]) {
+      refreshLocalCrmStats();
+    }
+  });
+
   $("clearLocalBtn").onclick = async () => {
+    if (!window.confirm(t("crmClearConfirm"))) return;
     const localAdapter = WAT.crm.get("local");
     await chrome.storage.local.remove(localAdapter.STORAGE_KEY);
     await refreshLocalCrmStats();
