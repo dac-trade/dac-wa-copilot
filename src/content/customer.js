@@ -1,6 +1,34 @@
 (function (root) {
   const WAT = (root.WAT = root.WAT || {});
 
+  function showToast(ui, message, tone = "info") {
+    const css = `@keyframes watToastIn{from{opacity:0;transform:translate(-50%,-12px)}to{opacity:1;transform:translate(-50%,0)}}
+      .toast{position:fixed;top:22px;left:50%;transform:translate(-50%,0);margin:0;z-index:2147483647;max-width:min(460px,92vw);padding:11px 16px;border-radius:12px;border:1px solid transparent;font:600 13.5px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,0.28);display:flex;align-items:center;gap:9px;animation:watToastIn .2s ease;overflow-wrap:anywhere}
+      .toast[data-tone="success"]{background:#065f46;color:#ecfdf5;border-color:#10b981}
+      .toast[data-tone="info"]{background:#1e3a5f;color:#eff6ff;border-color:#3b82f6}
+      .toast[data-tone="error"]{background:#991b1b;color:#fef2f2;border-color:#ef4444}
+      .icon{font-size:15px;line-height:1;flex-shrink:0}`;
+    const icons = { success: "✓", info: "ℹ", error: "✕" };
+    const { host, root } = ui(
+      document.body,
+      css,
+      `<div class="toast" role="alert" data-tone="${tone}" popover="manual"><span class="icon">${icons[tone] || "ℹ"}</span><span class="msg"></span></div>`
+    );
+    const toast = root.querySelector(".toast");
+    root.querySelector(".msg").textContent = message;
+    try {
+      toast.showPopover?.();
+    } catch {
+      // Fallback to fixed positioning if popover is unavailable
+    }
+    setTimeout(() => {
+      try {
+        toast.hidePopover?.();
+      } catch {}
+      host.remove();
+    }, tone === "error" ? 5000 : 3800);
+  }
+
   function openCustomerForm(ui, inquiry, prefs, prefill) {
     const { t } = WAT.i18n;
     const chat = WAT.wa.getActiveChatInfo();
@@ -27,7 +55,14 @@
       button[type=submit]:hover:not(:disabled){background:var(--wat-primary-hover)}
       p{margin:8px 0;overflow-wrap:anywhere}
       small{color:var(--wat-muted);font-size:12px}
-      #status{font-size:12.5px;color:var(--wat-primary);font-weight:500}
+      @keyframes watShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+      #status{font-size:13px;font-weight:600;padding:9px 12px;border-radius:10px;border:1px solid var(--wat-border);background:var(--wat-bar-bg);color:var(--wat-fg)}
+      #status[data-tone="success"]{background:rgba(16,185,129,0.14);border-color:#10b981;color:#059669}
+      #status[data-tone="info"]{background:rgba(59,130,246,0.12);border-color:#3b82f6;color:#2563eb}
+      #status[data-tone="error"]{background:rgba(239,68,68,0.12);border-color:#ef4444;color:#dc2626;animation:watShake .24s ease}
+      :host([data-theme="dark"]) #status[data-tone="success"]{color:#6ee7b7}
+      :host([data-theme="dark"]) #status[data-tone="info"]{color:#93c5fd}
+      :host([data-theme="dark"]) #status[data-tone="error"]{color:#fca5a5}
       #status:empty{display:none}
       .actions{margin-top:14px;padding-top:12px;border-top:1px solid var(--wat-border);justify-content:flex-end}
       [hidden]{display:none!important}`;
@@ -65,9 +100,17 @@
     let previousPayload = "";
     let requestId = "";
 
+    function setStatus(message, tone = "info", withToast = false) {
+      status.dataset.tone = tone;
+      const prefix = tone === "success" ? "✓ " : tone === "error" ? "✕ " : tone === "info" ? "ℹ " : "";
+      status.textContent = message ? prefix + message : "";
+      if (message) status.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      if (withToast && message) showToast(ui, message, tone);
+    }
+
     root.querySelector("#chatName").textContent = chat.title ? t("customerCurrentChat", chat.title) : "";
     if (chat.group) {
-      status.textContent = t("customerGroupNotice");
+      setStatus(t("customerGroupNotice"), "info");
     } else if (chat.title && !WAT.utils.normalizePhone(chat.title)) {
       fields.name.value = chat.title.slice(0, 120);
     }
@@ -144,12 +187,12 @@
       if (!event.isTrusted || busy || complete || !destination) return;
       const now = WAT.wa.getActiveChatInfo();
       if (!now || now.header !== chat.header || now.title !== chat.title || (chat.jid && now.jid && now.jid !== chat.jid)) {
-        status.textContent = t("errChatSwitched");
+        setStatus(t("errChatSwitched"), "error", true);
         return;
       }
       const phone = WAT.utils.normalizePhone(fields.whatsapp.value);
       if (!phone) {
-        status.textContent = t("errInvalidPhone");
+        setStatus(t("errInvalidPhone"), "error", true);
         fields.whatsapp.focus();
         return;
       }
@@ -162,7 +205,8 @@
       }
       busy = true;
       fieldset.disabled = submit.disabled = true;
-      status.textContent = t("customerSubmitting");
+      submit.textContent = t("customerSubmitting");
+      setStatus(t("customerSubmitting"), "loading");
       try {
         const reply = await chrome.runtime.sendMessage({
           kind: "createCustomer",
@@ -172,12 +216,19 @@
         });
         if (!reply?.ok) throw new Error(reply?.error || "Request failed.");
         complete = true;
-        status.textContent =
-          reply.status === "existing"
-            ? t("customerExisting", reply.customerId)
-            : t("customerCreated", reply.customerId);
+        const isExisting = reply.status === "existing";
+        const msg = isExisting
+          ? t("customerExisting", reply.customerId)
+          : t("customerCreated", reply.customerId);
+        setStatus(msg, isExisting ? "info" : "success", true);
+        submit.textContent = "✓";
+        setTimeout(() => {
+          if (dialog.open) dialog.close();
+        }, 1200);
       } catch (error) {
-        status.textContent = error.message || t("errDisconnected");
+        const msg = error.message || t("errDisconnected");
+        setStatus(msg, "error", true);
+        submit.textContent = t("customerSubmitBtn");
       } finally {
         busy = false;
         fieldset.disabled = complete;
