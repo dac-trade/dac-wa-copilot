@@ -1,0 +1,429 @@
+(function (root) {
+  const WAT = (root.WAT = root.WAT || {});
+
+  function mountDraftTranslation({ prefs, ui, request, openPanel, captureSelection, dockPanel, onChatChange }) {
+    const { t } = WAT.i18n;
+    const wa = WAT.wa;
+
+    const css = `:host{display:flex;flex-direction:column;flex:none;width:100%;min-width:0;box-sizing:border-box;grid-column:1/-1;align-self:stretch;position:relative;z-index:2;font:12.5px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--wat-fg);background:var(--wat-bar-bg);border-top:1px solid var(--wat-border)}
+      .bar,.group,.preview{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+      .bar{padding:6px 12px;gap:6px 10px}
+      .group{padding:2px 8px;border-radius:9px;background:var(--wat-surface);border:1px solid var(--wat-border);gap:7px}
+      label{display:inline-flex;align-items:center;gap:5px;color:var(--wat-muted);font-weight:500;white-space:nowrap}
+      input[type="checkbox"]{margin:0;accent-color:var(--wat-primary);width:13.5px;height:13.5px;cursor:pointer}
+      select{font:inherit;font-size:12px;font-weight:600;color:var(--wat-fg);border:0;background:transparent;border-radius:6px;padding:3px 2px;cursor:pointer}
+      button{font:inherit;font-size:12px;font-weight:600;color:var(--wat-fg);border:1px solid var(--wat-border);background:var(--wat-surface);border-radius:8px;padding:4px 10px;cursor:pointer}
+      button:hover:not(:disabled){background:var(--wat-chip-bg);border-color:var(--wat-accent);color:var(--wat-chip-fg)}
+      .action{background:var(--wat-primary);color:#ffffff;border-color:transparent;box-shadow:0 1px 3px rgba(0,128,105,0.22)}
+      .action:hover:not(:disabled){background:var(--wat-primary-hover);color:#ffffff;border-color:transparent}
+      #memory.has-memory{border-color:var(--wat-accent);background:var(--wat-chip-bg);color:var(--wat-chip-fg)}
+      button:disabled{opacity:.48;cursor:default}
+      :host([data-placement="below"]) .preview{order:-1}
+      .preview{border-top:1px solid var(--wat-border);background:var(--wat-surface);padding:8px 12px;gap:10px}
+      .preview[hidden],[hidden]{display:none!important}
+      output{flex:1;min-width:10em;max-height:16vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font-size:13.5px;line-height:1.5;color:var(--wat-fg);padding-inline-start:8px;border-inline-start:2.5px solid var(--wat-accent)}`;
+
+    const markup = `<div class="bar">
+      <div class="group"><label>${t("barRead")}<select id="readLanguage" aria-label="${t("readLangLabel")}"></select></label>
+        <label><input type="checkbox" id="autoRead">${t("barAutoRead")}</label></div>
+      <div class="group"><label>${t("barReply")}<select id="replyLanguage" aria-label="${t("replyLangLabel")}"></select></label>
+        <label><input type="checkbox" id="autoDraft">${t("barAutoDraft")}</label>
+        <button type="button" class="action" id="run">${t("barTranslateDraft")}</button></div>
+      <label>${t("barPosition")}<select id="draftPosition"><option value="above">${t("posAbove")}</option><option value="below">${t("posBelow")}</option></select></label>
+      <button type="button" id="memory">${t("barMemory")}</button>
+      <button type="button" id="customer">${t("barCustomer")}</button>
+      <button type="button" id="more">${t("barMore")}</button>
+      </div><div class="preview" hidden><output aria-live="polite" dir="auto"></output>
+      <button type="button" class="action" id="apply" hidden>${t("barUseTranslation")}</button></div>`;
+
+    const { root, host } = ui(null, css, markup);
+    const q = selector => root.querySelector(selector);
+    const runButton = q("#run");
+    const applyButton = q("#apply");
+    const memoryButton = q("#memory");
+    const customerButton = q("#customer");
+    const output = q("output");
+
+    let editor = null;
+    let chat = "";
+    let chatKey = "";
+    let draft = "";
+    let result = "";
+    let error = "";
+    let appliedText = "";
+    let revision = 0;
+    let timer = 0;
+    let running = null;
+    let queued = false;
+    let composing = false;
+    let applying = false;
+
+    for (const key of ["readLanguage", "replyLanguage", "autoRead", "autoDraft", "draftPosition"]) {
+      const control = q("#" + key);
+      if (key === "readLanguage" || key === "replyLanguage") WAT.prefs.fillLanguages(control);
+      control.onchange = async event => {
+        if (!event.isTrusted) return;
+        const value = control.tagName === "SELECT" ? control.value : control.checked;
+        try {
+          if ((key === "readLanguage" || key === "replyLanguage") && prefs.perChatLanguage && chatKey) {
+            const nextMap = { ...(prefs.chatLanguages || {}) };
+            nextMap[chatKey] = { ...(nextMap[chatKey] || {}), [key]: value };
+            // Cap stored chat language overrides to prevent unbounded storage growth
+            const keys = Object.keys(nextMap);
+            if (keys.length > 200) delete nextMap[keys[0]];
+            await chrome.storage.local.set({ chatLanguages: nextMap });
+          } else {
+            await chrome.storage.local.set({ [key]: value });
+          }
+        } catch {
+          syncControls();
+          error = t("statusLoadError");
+          render();
+        }
+      };
+    }
+
+    function syncControls() {
+      const resolved = WAT.prefs.resolveChatLanguages(prefs, chatKey);
+      q("#readLanguage").value = resolved.readLanguage;
+      q("#replyLanguage").value = resolved.replyLanguage;
+      q("#draftPosition").value = prefs.draftPosition;
+      q("#autoRead").checked = prefs.autoRead;
+      q("#autoDraft").checked = prefs.autoDraft;
+      customerButton.hidden = !prefs.crmEnabled;
+      const mem = chatKey ? prefs.chatMemories?.[chatKey] : null;
+      const hasMem = Boolean(mem && (mem.stage || mem.summary || mem.quotes?.length || mem.notes));
+      memoryButton.classList.toggle("has-memory", hasMem);
+      memoryButton.textContent = mem?.stage ? `${t("barMemory")} · ${mem.stage}` : hasMem ? `${t("barMemory")} ●` : t("barMemory");
+    }
+
+    function render() {
+      const busy = queued || running === revision;
+      runButton.disabled = busy || composing || !draft;
+      runButton.textContent = busy ? t("btnTranslating") : t("barTranslateDraft");
+      output.textContent = error || result;
+      q(".preview").hidden = !output.textContent;
+      applyButton.hidden = !result;
+    }
+
+    function reset() {
+      clearTimeout(timer);
+      revision++;
+      queued = false;
+      result = error = "";
+    }
+
+    function schedule() {
+      clearTimeout(timer);
+      if (editor && draft && prefs.autoDraft && !composing && !document.hidden && draft !== appliedText) {
+        timer = setTimeout(translateDraft, 1000);
+      }
+    }
+
+    let footerAnchor = null;
+    const dockSize = typeof ResizeObserver === "function" ? new ResizeObserver(queueSync) : null;
+    dockSize?.observe(host);
+
+    function placeDock(footer) {
+      if (footer !== footerAnchor) {
+        if (footerAnchor) dockSize?.unobserve(footerAnchor);
+        footerAnchor = footer;
+        if (footer) dockSize?.observe(footer);
+      }
+      if (!footer) {
+        host.remove();
+        return;
+      }
+      const layout = getComputedStyle(footer.parentElement);
+      const native = getComputedStyle(footer);
+      const below = prefs.draftPosition === "below";
+      const column = layout.display.includes("flex") && layout.flexDirection.startsWith("column");
+      if (column && native.position !== "fixed" && native.position !== "absolute") {
+        if (host.dataset.dock !== "stack") {
+          host.removeAttribute("style");
+          host.dataset.dock = "stack";
+        }
+        host.style.order = native.order;
+        host.dataset.placement = below ? "below" : "above";
+        const before = layout.flexDirection === "column-reverse" ? below : !below;
+        if (before && footer.previousElementSibling !== host) footer.before(host);
+        if (!before && footer.nextElementSibling !== host) footer.after(host);
+        return;
+      }
+
+      host.dataset.dock = "floating";
+      if (host.parentNode !== document.body) document.body.append(host);
+      const box = footer.getBoundingClientRect();
+      const height = window.innerHeight;
+      const left = Math.max(0, box.left);
+      host.style.left = left + "px";
+      host.style.width = Math.max(0, Math.min(window.innerWidth, box.right) - left) + "px";
+      const aboveSpace = Math.max(0, Math.min(height, box.top));
+      const belowSpace = Math.max(0, height - Math.max(0, box.bottom));
+      const needed = Math.min(host.scrollHeight, height * 0.3);
+      const useBelow = below
+        ? belowSpace >= needed || belowSpace > aboveSpace
+        : aboveSpace < needed && belowSpace > aboveSpace;
+      host.dataset.placement = useBelow ? "below" : "above";
+      host.style.top = useBelow ? Math.max(0, box.bottom) + "px" : "auto";
+      host.style.bottom = useBelow ? "auto" : height - aboveSpace + "px";
+      host.style.maxHeight = Math.min(useBelow ? belowSpace : aboveSpace, height * 0.3) + "px";
+    }
+
+    function sync() {
+      const { footer, editor: next, title: nextChat, chatKey: nextKey } = wa.getComposerElements();
+      const switched = editor !== next || chat !== nextChat || chatKey !== nextKey;
+      const value = wa.extractPlainText(next);
+      if (applying && !switched) {
+        placeDock(next ? footer : null);
+        dockPanel(Boolean(next));
+        return;
+      }
+      if (switched || value !== draft) {
+        reset();
+        if (switched) composing = false;
+        if (switched || value !== appliedText) appliedText = "";
+        editor = next;
+        chat = nextChat;
+        chatKey = nextKey;
+        draft = value;
+        if (switched) {
+          onChatChange?.(chatKey);
+          syncControls();
+        }
+        schedule();
+        render();
+      }
+      placeDock(next ? footer : null);
+      dockPanel(Boolean(next));
+    }
+
+    async function translateDraft() {
+      sync();
+      clearTimeout(timer);
+      if (!editor || !draft || composing) return;
+      if (running !== null) {
+        queued = running !== revision;
+        render();
+        return;
+      }
+      queued = false;
+      const seq = revision;
+      running = seq;
+      result = error = "";
+      render();
+      try {
+        const lang = WAT.prefs.resolveChatLanguages(prefs, chatKey).replyLanguage;
+        const text = await request(draft, "reply", lang);
+        sync();
+        if (seq === revision) result = text;
+      } catch (failure) {
+        if (seq === revision) error = failure.message;
+      } finally {
+        running = null;
+        render();
+        if (queued) translateDraft();
+      }
+    }
+
+    runButton.onclick = event => {
+      if (event.isTrusted) translateDraft();
+    };
+
+    function selectAllInEditor(target) {
+      target.focus();
+      document.execCommand("selectAll", false, null);
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed || !target.contains(selection.anchorNode)) {
+        const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+        let first = null;
+        let last = null;
+        let node;
+        while ((node = walker.nextNode())) {
+          if (!first) first = node;
+          last = node;
+        }
+        const range = document.createRange();
+        if (first && last) {
+          range.setStart(first, 0);
+          range.setEnd(last, last.nodeValue.length);
+        } else {
+          range.selectNodeContents(target);
+        }
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      document.dispatchEvent(new Event("selectionchange"));
+    }
+
+    const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+
+    applyButton.onclick = async event => {
+      if (!event.isTrusted || applying) return;
+      sync();
+      if (!result || !editor) return;
+      const target = editor;
+      const text = result;
+      const initialChat = chat;
+      const original = draft;
+      if (text === original) {
+        appliedText = text;
+        result = error = "";
+        render();
+        return;
+      }
+
+      applying = true;
+      applyButton.disabled = true;
+      try {
+        // 1. Focus first and let Lexical finish restoring its saved caret.
+        target.focus();
+        await nextFrame();
+        if (editor !== target || chat !== initialChat) return;
+
+        // 2. Select all text and let Lexical sync its internal RangeSelection.
+        selectAllInEditor(target);
+        await nextFrame();
+        if (editor !== target || chat !== initialChat) return;
+
+        // 3. Explicitly clear original text before inserting translation.
+        document.execCommand("delete", false, null);
+        await nextFrame();
+        if (wa.extractPlainText(target)) {
+          selectAllInEditor(target);
+          await nextFrame();
+          target.dispatchEvent(
+            new InputEvent("beforeinput", { inputType: "deleteContentBackward", bubbles: true, cancelable: true })
+          );
+          document.execCommand("delete", false, null);
+          await nextFrame();
+        }
+        if (editor !== target || chat !== initialChat) return;
+
+        // 4. Insert the translation into the cleared editor.
+        appliedText = text;
+        const transfer = new DataTransfer();
+        transfer.setData("text/plain", text);
+        const paste = new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true });
+        target.dispatchEvent(paste);
+        await nextFrame();
+
+        if (!wa.extractPlainText(target)) {
+          document.execCommand("insertText", false, text);
+          await nextFrame();
+        }
+      } finally {
+        applying = false;
+        applyButton.disabled = false;
+        const finalValue = wa.extractPlainText(target);
+        draft = finalValue;
+        if (finalValue === text) {
+          appliedText = text;
+          result = error = "";
+        } else {
+          appliedText = "";
+        }
+        render();
+      }
+    };
+
+    memoryButton.onclick = event => {
+      if (event.isTrusted) WAT.openMemoryModal(ui, prefs);
+    };
+
+    let selectedInquiry = "";
+    customerButton.onpointerdown = () => {
+      selectedInquiry = wa.getSelectedMessageText();
+    };
+    customerButton.onclick = event => {
+      if (event.isTrusted) WAT.openCustomerForm(ui, selectedInquiry, prefs);
+      selectedInquiry = "";
+    };
+    q("#more").onpointerdown = captureSelection;
+    q("#more").onclick = openPanel;
+
+    document.addEventListener(
+      "input",
+      event => {
+        if (editor?.contains(event.target)) sync();
+      },
+      true
+    );
+    document.addEventListener(
+      "compositionstart",
+      event => {
+        if (!editor?.contains(event.target)) return;
+        composing = true;
+        reset();
+        render();
+      },
+      true
+    );
+    document.addEventListener(
+      "compositionend",
+      event => {
+        if (!editor?.contains(event.target)) return;
+        composing = false;
+        sync();
+        schedule();
+        render();
+      },
+      true
+    );
+    document.addEventListener("visibilitychange", () => {
+      clearTimeout(timer);
+      if (!result && !error && running === null) schedule();
+    });
+
+    let frame = 0;
+    function queueSync() {
+      if (!frame) {
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          sync();
+        });
+      }
+    }
+    document.addEventListener(
+      "scroll",
+      () => {
+        if (host.dataset.dock === "floating" && footerAnchor) queueSync();
+      },
+      { capture: true, passive: true }
+    );
+    new MutationObserver(queueSync).observe(document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["contenteditable", "title"]
+    });
+    window.addEventListener("resize", sync);
+
+    syncControls();
+    sync();
+    render();
+
+    return changes => {
+      syncControls();
+      if (changes.draftPosition) sync();
+      if (
+        changes.replyLanguage ||
+        changes.providerId ||
+        changes.providerConfigs ||
+        changes.customPrompt ||
+        changes.autoDraft ||
+        changes.chatLanguages ||
+        changes.perChatLanguage
+      ) {
+        reset();
+        appliedText = "";
+        sync();
+        schedule();
+        render();
+      }
+    };
+  }
+
+  WAT.mountDraftTranslation = mountDraftTranslation;
+})(typeof globalThis !== "undefined" ? globalThis : self);

@@ -1,0 +1,383 @@
+{
+  "extName": {
+    "message": "DaC WA Copilot · Open-Source WhatsApp Web Translator & CRM"
+  },
+  "extDescription": {
+    "message": "Translate WhatsApp Web messages inline and draft replies with any AI/translation API, plus optional customer filing."
+  },
+  "actionTitle": {
+    "message": "DaC WA Copilot Settings"
+  },
+  "settingsTitle": {
+    "message": "DaC WA Copilot"
+  },
+  "settingsSubtitle": {
+    "message": "WhatsApp Web · Open Source"
+  },
+  "tabTranslation": {
+    "message": "Translation"
+  },
+  "tabCrm": {
+    "message": "Customer CRM"
+  },
+  "tabAdvanced": {
+    "message": "General"
+  },
+  "providerLabel": {
+    "message": "AI Provider"
+  },
+  "customModelOption": {
+    "message": "Custom model…"
+  },
+  "customModelLabel": {
+    "message": "Custom Model ID"
+  },
+  "customModelPlaceholder": {
+    "message": "Enter model ID, e.g. deepseek-flash / gpt-6.2-sol"
+  },
+  "advancedModelToggle": {
+    "message": "Advanced: Custom API Base URL"
+  },
+  "getApiKeyLink": {
+    "message": "Get $1 API Key ↗"
+  },
+  "baseUrlLabel": {
+    "message": "API Base URL"
+  },
+  "apiKeyLabel": {
+    "message": "API Key"
+  },
+  "apiKeyPlaceholder": {
+    "message": "Enter your API Key"
+  },
+  "modelLabel": {
+    "message": "Model"
+  },
+  "readLangLabel": {
+    "message": "Translate incoming to"
+  },
+  "replyLangLabel": {
+    "message": "Translate replies to"
+  },
+  "autoReadLabel": {
+    "message": "Auto-translate visible messages (incoming & outgoing)"
+  },
+  "autoDraftLabel": {
+    "message": "Auto-translate draft after typing pauses"
+  },
+  "draftPositionLabel": {
+    "message": "Draft preview position"
+  },
+  "posAbove": {
+    "message": "Above input box"
+  },
+  "posBelow": {
+    "message": "Below input box"
+  },
+  "customPromptLabel": {
+    "message": "Custom tone / glossary (optional)"
+  },
+  "customPromptPlaceholder": {
+    "message": "e.g., Use polite business tone. Keep brand names untranslated."
+  },
+  "credentialStorageLabel": {
+    "message": "API Key & Token Storage"
+  },
+  "storageSession": {
+    "message": "Session only (Higher security, cleared on browser restart)"
+  },
+  "storageLocal": {
+    "message": "Local storage (Remember across browser restarts)"
+  },
+  "perChatLangLabel": {
+    "message": "Remember languages per chat"
+  },
+  "saveSettings": {
+    "message": "Save Settings"
+  },
+  "clearKey": {
+    "message": "Clear Key"
+  },
+  "testConnection": {
+    "message": "Test Translation"
+  },
+  "keySavedSession": {
+    "message": "Key saved for this browser session. Leave blank to keep using it."
+  },
+  "keySavedLocal": {
+    "message": "Key saved locally on this device. Leave blank to keep using it."
+  },
+  "keyNotSet": {
+    "message": "No API key saved yet. Keys are only sent directly to your configured endpoint."
+  },
+  "statusSaved": {
+    "message": "Saved. Return to WhatsApp Web to use."
+  },
+  "statusSavedLive": {
+    "message": "Saved and applied to active chats."
+  },
+  "statusKeyCleared": {
+    "message": "API key cleared."
+  },
+  "statusLoadError": {
+    "message": "Failed to read or save settings. Please reopen settings."
+  },
+  "statusTesting": {
+    "message": "Testing connection…"
+  },
+  "statusTestSuccess": {
+    "message": "Connected! Sample translation: $1"
+  },
+  "crmEnableLabel": {
+    "message": "Enable Customer Filing button in WhatsApp"
+  },
+  "crmAdapterLabel": {
+    "message": "Customer Storage / CRM Target"
+  },
+  "crmEndpointLabel": {
+    "message": "Webhook / CRM Endpoint (HTTPS)"
+  },
+  "crmAuthTypeLabel": {
+    "message": "Authentication"
+  },
+  "crmAuthBearer": {
+    "message": "Bearer Token (Authorization header)"
+  },
+  "crmAuthHeader": {
+    "message": "Custom Header (e.g. X-API-Key)"
+  },
+  "crmAuthNone": {
+    "message": "None"
+  },
+  "crmHeaderNameLabel": {
+    "message": "Custom Header Name"
+  },
+  "crmTokenLabel": {
+    "message": "Access Token / Secret"
+  },
+  "crmPayloadTemplateLabel": {
+    "message": "Custom JSON Payload Template (optional)"
+  },
+  "crmPayloadTemplateHint": {
+    "message": "Leave empty for standard JSON. Placeholders: {{name}}, {{whatsapp}}, {{company}}, {{email}}, {{country}}, {{inquiry}}, {{source}}, {{timestamp}}"
+  },
+  "crmSaveBtn": {
+    "message": "Save CRM Settings"
+  },
+  "crmDisconnectBtn": {
+    "message": "Disconnect"
+  },
+  "crmLocalStats": {
+    "message": "Local records saved: $1"
+  },
+  "crmExportCsv": {
+    "message": "Export CSV"
+  },
+  "crmExportJson": {
+    "message": "Export JSON"
+  },
+  "crmClearLocal": {
+    "message": "Clear Local Records"
+  },
+  "btnTranslate": {
+    "message": "Translate"
+  },
+  "btnTranslating": {
+    "message": "Translating…"
+  },
+  "btnHideTranslation": {
+    "message": "Hide"
+  },
+  "btnShowTranslation": {
+    "message": "Show translation"
+  },
+  "btnRetry": {
+    "message": "Retry"
+  },
+  "barRead": {
+    "message": "Incoming"
+  },
+  "barAutoRead": {
+    "message": "Auto"
+  },
+  "barReply": {
+    "message": "Reply"
+  },
+  "barAutoDraft": {
+    "message": "Live"
+  },
+  "barTranslateDraft": {
+    "message": "Translate Draft"
+  },
+  "barPosition": {
+    "message": "Preview"
+  },
+  "barCustomer": {
+    "message": "Save Lead"
+  },
+  "barMemory": {
+    "message": "Memory"
+  },
+  "memoryModalTitle": {
+    "message": "AI Customer Memory"
+  },
+  "memoryEmptyHint": {
+    "message": "Click \"Extract with AI\" to summarize quotes, interested products, customer requirements, and next steps. Saved locally for instant recall."
+  },
+  "memorySectionQuotes": {
+    "message": "Quotes Given"
+  },
+  "memorySectionSummary": {
+    "message": "Summary"
+  },
+  "memorySectionProducts": {
+    "message": "Products & Specs"
+  },
+  "memorySectionRequirements": {
+    "message": "Requirements & Concerns"
+  },
+  "memorySectionNextAction": {
+    "message": "Recommended Next Step"
+  },
+  "memorySectionContact": {
+    "message": "Detected Contact Info"
+  },
+  "memoryNotesLabel": {
+    "message": "Manual Notes (Never overwritten by AI)"
+  },
+  "memoryNotesPlaceholder": {
+    "message": "Record floor price, offline call notes, customer preferences…"
+  },
+  "memorySaveNotes": {
+    "message": "Save Notes"
+  },
+  "memoryNotesSaved": {
+    "message": "Notes saved."
+  },
+  "memoryExtractBtn": {
+    "message": "Extract with AI"
+  },
+  "memoryUpdateBtn": {
+    "message": "Update Memory"
+  },
+  "memoryExtracting": {
+    "message": "Analyzing chat…"
+  },
+  "memoryExtractedOk": {
+    "message": "Customer memory updated and saved locally."
+  },
+  "memoryToCrmBtn": {
+    "message": "Fill Customer Form"
+  },
+  "memoryClearBtn": {
+    "message": "Clear"
+  },
+  "memoryCleared": {
+    "message": "Memory cleared for this chat."
+  },
+  "memoryNoMessages": {
+    "message": "No text messages found in the current chat."
+  },
+  "memoryUpdatedAt": {
+    "message": "Last updated: $1"
+  },
+  "barMore": {
+    "message": "Copilot"
+  },
+  "barUseTranslation": {
+    "message": "Use Translation"
+  },
+  "panelTitle": {
+    "message": "DaC WA Copilot"
+  },
+  "panelSettings": {
+    "message": "Settings"
+  },
+  "panelClose": {
+    "message": "Close"
+  },
+  "panelTabReply": {
+    "message": "Translate Reply"
+  },
+  "panelTabRead": {
+    "message": "Translate Selection"
+  },
+  "panelPromptReply": {
+    "message": "What would you like to reply?"
+  },
+  "panelPromptRead": {
+    "message": "Text to translate"
+  },
+  "panelCopy": {
+    "message": "Copy"
+  },
+  "panelCopied": {
+    "message": "Copied"
+  },
+  "customerModalTitle": {
+    "message": "Save Customer Profile"
+  },
+  "customerCurrentChat": {
+    "message": "Current chat · $1"
+  },
+  "customerGroupNotice": {
+    "message": "Group chat detected. Please verify the contact name and personal WhatsApp number."
+  },
+  "fieldName": {
+    "message": "Contact Name"
+  },
+  "fieldWhatsapp": {
+    "message": "WhatsApp Number (with country code)"
+  },
+  "fieldCompany": {
+    "message": "Company"
+  },
+  "fieldEmail": {
+    "message": "Email"
+  },
+  "fieldCountry": {
+    "message": "Country / Region"
+  },
+  "fieldInquiry": {
+    "message": "Inquiry Notes"
+  },
+  "customerTargetLocal": {
+    "message": "Will save locally in browser (exportable as CSV/JSON in Settings)."
+  },
+  "customerTargetWebhook": {
+    "message": "Will submit to $1"
+  },
+  "customerNotConfigured": {
+    "message": "Please configure your CRM destination in Settings first."
+  },
+  "customerSubmitting": {
+    "message": "Saving…"
+  },
+  "customerSubmitBtn": {
+    "message": "Confirm & Save"
+  },
+  "customerCreated": {
+    "message": "Customer saved (ID: $1)"
+  },
+  "customerExisting": {
+    "message": "Customer already exists (ID: $1)"
+  },
+  "errDisconnected": {
+    "message": "Extension connection lost. Please refresh WhatsApp Web."
+  },
+  "errNoKey": {
+    "message": "Please open Settings and configure your API Key."
+  },
+  "errInvalidUrl": {
+    "message": "Please enter a valid HTTPS URL (or http://localhost for local LLMs)."
+  },
+  "errPermissionDenied": {
+    "message": "Host permission was not granted for this endpoint."
+  },
+  "errChatSwitched": {
+    "message": "Chat changed. Please close this form and reopen it in the target chat."
+  },
+  "errInvalidPhone": {
+    "message": "Please enter a valid WhatsApp number with country code, e.g. +1 202 555 0123."
+  }
+}

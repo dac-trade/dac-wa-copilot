@@ -1,0 +1,383 @@
+{
+  "extName": {
+    "message": "大C外贸助手 · WhatsApp 网页版翻译与客户建档"
+  },
+  "extDescription": {
+    "message": "大C外贸出品的开源 WhatsApp 网页版插件：内联消息翻译、草稿实时翻译，支持任意 AI/翻译接口与可选客户建档。"
+  },
+  "actionTitle": {
+    "message": "大C外贸助手设置"
+  },
+  "settingsTitle": {
+    "message": "大C外贸助手"
+  },
+  "settingsSubtitle": {
+    "message": "DaC WA Copilot · WhatsApp 网页版"
+  },
+  "tabTranslation": {
+    "message": "翻译设置"
+  },
+  "tabCrm": {
+    "message": "客户建档"
+  },
+  "tabAdvanced": {
+    "message": "通用与安全"
+  },
+  "providerLabel": {
+    "message": "AI 翻译平台"
+  },
+  "customModelOption": {
+    "message": "自定义模型…"
+  },
+  "customModelLabel": {
+    "message": "自定义模型名称"
+  },
+  "customModelPlaceholder": {
+    "message": "输入模型 ID，如 deepseek-flash / gpt-6.2-sol"
+  },
+  "advancedModelToggle": {
+    "message": "高级：自定义接口地址 (Base URL)"
+  },
+  "getApiKeyLink": {
+    "message": "获取 $1 API Key ↗"
+  },
+  "baseUrlLabel": {
+    "message": "接口地址 (Base URL)"
+  },
+  "apiKeyLabel": {
+    "message": "API Key"
+  },
+  "apiKeyPlaceholder": {
+    "message": "输入你的 API Key"
+  },
+  "modelLabel": {
+    "message": "模型名称"
+  },
+  "readLangLabel": {
+    "message": "收到消息译成"
+  },
+  "replyLangLabel": {
+    "message": "回复草稿译成"
+  },
+  "autoReadLabel": {
+    "message": "自动翻译可见的聊天消息（含收发双方）"
+  },
+  "autoDraftLabel": {
+    "message": "输入停顿后自动预览回复译文"
+  },
+  "draftPositionLabel": {
+    "message": "回复译文预览位置"
+  },
+  "posAbove": {
+    "message": "输入框上方"
+  },
+  "posBelow": {
+    "message": "输入框下方"
+  },
+  "customPromptLabel": {
+    "message": "自定义语气 / 术语表（可选）"
+  },
+  "customPromptPlaceholder": {
+    "message": "例如：使用礼貌的外贸商务语气；保留产品型号不翻译。"
+  },
+  "credentialStorageLabel": {
+    "message": "密钥与令牌保存策略"
+  },
+  "storageSession": {
+    "message": "仅本次会话（高安全，关闭浏览器后自动清除）"
+  },
+  "storageLocal": {
+    "message": "本地持久化保存（重启浏览器免重新输入）"
+  },
+  "perChatLangLabel": {
+    "message": "按不同聊天会话自动记住翻译语言"
+  },
+  "saveSettings": {
+    "message": "保存设置"
+  },
+  "clearKey": {
+    "message": "清除密钥"
+  },
+  "testConnection": {
+    "message": "测试翻译"
+  },
+  "keySavedSession": {
+    "message": "本次会话已保存密钥。留空可继续使用，关闭浏览器后需重填。"
+  },
+  "keySavedLocal": {
+    "message": "密钥已保存在本机。留空可继续使用。"
+  },
+  "keyNotSet": {
+    "message": "尚未设置密钥。密钥仅直连你配置的接口，无任何中转服务器。"
+  },
+  "statusSaved": {
+    "message": "已保存。回到 WhatsApp 网页版即可使用。"
+  },
+  "statusSavedLive": {
+    "message": "已保存，当前聊天立即生效。"
+  },
+  "statusKeyCleared": {
+    "message": "密钥已清除。"
+  },
+  "statusLoadError": {
+    "message": "读取或保存失败，请重新打开设置页。"
+  },
+  "statusTesting": {
+    "message": "正在测试连接…"
+  },
+  "statusTestSuccess": {
+    "message": "连接成功！测试译文：$1"
+  },
+  "crmEnableLabel": {
+    "message": "在 WhatsApp 工具栏显示「客户建档」按钮"
+  },
+  "crmAdapterLabel": {
+    "message": "客户数据去向"
+  },
+  "crmEndpointLabel": {
+    "message": "Webhook / CRM 接口地址 (HTTPS)"
+  },
+  "crmAuthTypeLabel": {
+    "message": "认证方式"
+  },
+  "crmAuthBearer": {
+    "message": "Bearer 令牌 (Authorization 请求头)"
+  },
+  "crmAuthHeader": {
+    "message": "自定义请求头 (如 X-API-Key)"
+  },
+  "crmAuthNone": {
+    "message": "无认证"
+  },
+  "crmHeaderNameLabel": {
+    "message": "自定义请求头名称"
+  },
+  "crmTokenLabel": {
+    "message": "访问令牌 / 密钥"
+  },
+  "crmPayloadTemplateLabel": {
+    "message": "自定义 JSON 请求体模板（可选）"
+  },
+  "crmPayloadTemplateHint": {
+    "message": "留空则发送标准 JSON。可用变量：{{name}}、{{whatsapp}}、{{company}}、{{email}}、{{country}}、{{inquiry}}、{{source}}、{{timestamp}}"
+  },
+  "crmSaveBtn": {
+    "message": "保存建档设置"
+  },
+  "crmDisconnectBtn": {
+    "message": "断开连接"
+  },
+  "crmLocalStats": {
+    "message": "本机已保存客户数：$1"
+  },
+  "crmExportCsv": {
+    "message": "导出 CSV"
+  },
+  "crmExportJson": {
+    "message": "导出 JSON"
+  },
+  "crmClearLocal": {
+    "message": "清空本地记录"
+  },
+  "btnTranslate": {
+    "message": "翻译"
+  },
+  "btnTranslating": {
+    "message": "翻译中…"
+  },
+  "btnHideTranslation": {
+    "message": "收起译文"
+  },
+  "btnShowTranslation": {
+    "message": "显示译文"
+  },
+  "btnRetry": {
+    "message": "重试"
+  },
+  "barRead": {
+    "message": "消息"
+  },
+  "barAutoRead": {
+    "message": "自动翻译"
+  },
+  "barReply": {
+    "message": "回复"
+  },
+  "barAutoDraft": {
+    "message": "随输随译"
+  },
+  "barTranslateDraft": {
+    "message": "翻译草稿"
+  },
+  "barPosition": {
+    "message": "译文位置"
+  },
+  "barCustomer": {
+    "message": "客户建档"
+  },
+  "barMemory": {
+    "message": "客户记忆"
+  },
+  "memoryModalTitle": {
+    "message": "AI 客户记忆"
+  },
+  "memoryEmptyHint": {
+    "message": "点击下方「AI 生成摘要」，自动从当前聊天提取报价记录、意向产品、客户需求与下一步跟进建议。本地保存，几天后打开秒看。"
+  },
+  "memorySectionQuotes": {
+    "message": "报价记录"
+  },
+  "memorySectionSummary": {
+    "message": "聊单摘要"
+  },
+  "memorySectionProducts": {
+    "message": "意向产品与规格"
+  },
+  "memorySectionRequirements": {
+    "message": "客户需求与顾虑"
+  },
+  "memorySectionNextAction": {
+    "message": "下一步跟进建议"
+  },
+  "memorySectionContact": {
+    "message": "识别到的客户信息"
+  },
+  "memoryNotesLabel": {
+    "message": "人工备注（AI 更新时不会覆盖）"
+  },
+  "memoryNotesPlaceholder": {
+    "message": "记录底价、客户偏好、线下沟通要点等…"
+  },
+  "memorySaveNotes": {
+    "message": "保存备注"
+  },
+  "memoryNotesSaved": {
+    "message": "备注已保存。"
+  },
+  "memoryExtractBtn": {
+    "message": "AI 生成摘要"
+  },
+  "memoryUpdateBtn": {
+    "message": "AI 更新记忆"
+  },
+  "memoryExtracting": {
+    "message": "AI 正在整理聊天记录…"
+  },
+  "memoryExtractedOk": {
+    "message": "已提取并保存到本地客户记忆。"
+  },
+  "memoryToCrmBtn": {
+    "message": "一键带入客户建档"
+  },
+  "memoryClearBtn": {
+    "message": "清空记忆"
+  },
+  "memoryCleared": {
+    "message": "已清空此聊天的客户记忆。"
+  },
+  "memoryNoMessages": {
+    "message": "当前聊天窗口未读取到文字消息。"
+  },
+  "memoryUpdatedAt": {
+    "message": "上次更新：$1"
+  },
+  "barMore": {
+    "message": "DaC WA Copilot"
+  },
+  "barUseTranslation": {
+    "message": "使用译文"
+  },
+  "panelTitle": {
+    "message": "大C外贸助手"
+  },
+  "panelSettings": {
+    "message": "设置"
+  },
+  "panelClose": {
+    "message": "收起"
+  },
+  "panelTabReply": {
+    "message": "翻译回复"
+  },
+  "panelTabRead": {
+    "message": "翻译选文"
+  },
+  "panelPromptReply": {
+    "message": "想回复什么？"
+  },
+  "panelPromptRead": {
+    "message": "要翻译的原文"
+  },
+  "panelCopy": {
+    "message": "复制译文"
+  },
+  "panelCopied": {
+    "message": "已复制"
+  },
+  "customerModalTitle": {
+    "message": "客户建档"
+  },
+  "customerCurrentChat": {
+    "message": "当前聊天 · $1"
+  },
+  "customerGroupNotice": {
+    "message": "当前为群聊，请手动确认要建档的联系人和个人号码。"
+  },
+  "fieldName": {
+    "message": "联系人"
+  },
+  "fieldWhatsapp": {
+    "message": "WhatsApp 号码（含国家区号）"
+  },
+  "fieldCompany": {
+    "message": "公司"
+  },
+  "fieldEmail": {
+    "message": "邮箱"
+  },
+  "fieldCountry": {
+    "message": "国家或地区"
+  },
+  "fieldInquiry": {
+    "message": "询盘备注"
+  },
+  "customerTargetLocal": {
+    "message": "将保存到浏览器本地档案（可在设置页随时导出 CSV / JSON）。"
+  },
+  "customerTargetWebhook": {
+    "message": "将提交到 $1"
+  },
+  "customerNotConfigured": {
+    "message": "请先在设置中配置客户建档目标。"
+  },
+  "customerSubmitting": {
+    "message": "正在保存…"
+  },
+  "customerSubmitBtn": {
+    "message": "确认建档"
+  },
+  "customerCreated": {
+    "message": "已建立客户档案，编号 $1"
+  },
+  "customerExisting": {
+    "message": "此客户已有档案，编号 $1"
+  },
+  "errDisconnected": {
+    "message": "扩展连接已中断，请刷新 WhatsApp 网页。"
+  },
+  "errNoKey": {
+    "message": "请先打开扩展设置并填写 API Key。"
+  },
+  "errInvalidUrl": {
+    "message": "请填写有效的 HTTPS 接口地址（本地模型可使用 http://localhost）。"
+  },
+  "errPermissionDenied": {
+    "message": "尚未获得访问该接口域名的权限。"
+  },
+  "errChatSwitched": {
+    "message": "聊天已切换，请关闭表单并在目标聊天中重新建档。"
+  },
+  "errInvalidPhone": {
+    "message": "请填写带国家区号的 WhatsApp 号码，例如 +86 138 0000 0000。"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "version": "2.0.0",
+  "description": "__MSG_extDescription__",
+  "default_locale": "en",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://api.openai.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "action": {
+    "default_title": "__MSG_actionTitle__",
+    "default_popup": "src/options/settings.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_page": "src/options/settings.html",
+  "background": {
+    "service_worker": "src/background/worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ],
+      "css": [
+        "src/content/composer.css"
+      ],
+      "js": [
+        "src/shared/i18n.js",
+        "src/shared/preferences.js",
+        "src/shared/utils.js",
+        "src/shared/summary.js",
+        "src/adapters/whatsapp-web.js",
+        "src/content/messages.js",
+        "src/content/composer.js",
+        "src/content/customer.js",
+        "src/content/memory.js",
+        "src/content/chat.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

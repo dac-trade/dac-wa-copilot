@@ -1,0 +1,184 @@
+importScripts(
+  "../shared/preferences.js",
+  "../shared/utils.js",
+  "../shared/secrets.js",
+  "../shared/summary.js",
+  "../providers/registry.js",
+  "../providers/openai-compatible.js",
+  "../providers/gemini.js",
+  "../providers/anthropic.js",
+  "../providers/deepl.js",
+  "../crm/registry.js",
+  "../crm/local.js",
+  "../crm/webhook.js"
+);
+
+async function getPrefs() {
+  const stored = await chrome.storage.local.get(null);
+  return WAT.prefs.mergePreferences(stored);
+}
+
+async function handleTranslate(msg) {
+  const source = typeof msg.text === "string" ? msg.text.trim() : "";
+  if (!source || source.length > 12000) {
+    throw new Error("Please provide 1 to 12,000 characters of text.");
+  }
+  if (!["read", "reply"].includes(msg.mode)) {
+    throw new Error("Invalid translation mode.");
+  }
+
+  const prefs = await getPrefs();
+  const providerId = msg.providerId || prefs.providerId;
+  const provider = WAT.providers.get(providerId);
+  if (!provider) {
+    throw new Error(`Unknown translation provider: ${providerId}`);
+  }
+
+  const providerConfig = prefs.providerConfigs?.[providerId] || {};
+  const language = msg.language || (msg.mode === "read" ? prefs.readLanguage : prefs.replyLanguage);
+  const langMeta = WAT.prefs.languages[language];
+  if (!langMeta) {
+    throw new Error("Unsupported target language. Please re-select in Settings.");
+  }
+
+  const apiKey = await WAT.secrets.getSecret(`apiKey:${providerId}`, prefs.credentialStorage);
+  if (!apiKey && !provider.isKeyOptional(providerConfig)) {
+    throw new Error("Please open extension Settings and enter your API Key.");
+  }
+
+  const endpoint = provider.buildEndpoint(providerConfig, apiKey);
+  const url = WAT.utils.validateEndpointUrl(endpoint, { allowLocalHttp: provider.allowLocalHttp });
+  const hasPerm = await chrome.permissions.contains({ origins: [url.origin + "/*"] });
+  if (!hasPerm) {
+    throw new Error(`Permission required for ${url.origin}. Please re-save in Settings.`);
+  }
+
+  return provider.translate(
+    {
+      text: source,
+      mode: msg.mode,
+      targetLang: language,
+      targetEnglishName: langMeta[1],
+      customPrompt: prefs.customPrompt,
+      signal: AbortSignal.timeout(30000)
+    },
+    providerConfig,
+    apiKey || ""
+  );
+}
+
+async function handleCreateCustomer(msg) {
+  const prefs = await getPrefs();
+  if (!prefs.crmEnabled) {
+    throw new Error("Customer CRM feature is disabled in Settings.");
+  }
+  if (!/^[a-f0-9-]{36}$/i.test(msg.requestId || "")) {
+    throw new Error("Invalid request ID. Please reopen the customer form.");
+  }
+
+  const customer = WAT.crm.sanitizeCustomer(msg.customer);
+  const adapterId = prefs.crmAdapterId || "local";
+  const adapter = WAT.crm.get(adapterId);
+  if (!adapter) {
+    throw new Error(`Unknown CRM adapter: ${adapterId}`);
+  }
+
+  if (adapterId === "local") {
+    return adapter.saveCustomer({ customer, storage: chrome.storage.local });
+  }
+
+  const crmAuth = await WAT.secrets.getSecret("crmAuth", prefs.credentialStorage);
+  const endpoint = String(prefs.crmConfig?.endpoint || "").trim();
+  const token = crmAuth && crmAuth.endpoint === endpoint ? crmAuth.token : "";
+
+  return adapter.saveCustomer({
+    customer,
+    config: prefs.crmConfig,
+    token,
+    requestId: msg.requestId,
+    destination: msg.destination,
+    checkPermission: originPattern => chrome.permissions.contains({ origins: [originPattern] })
+  });
+}
+
+async function handleSummarizeChat(msg) {
+  const messages = Array.isArray(msg.messages) ? msg.messages : [];
+  if (messages.length === 0) {
+    throw new Error("No messages found in the current chat to summarize.");
+  }
+
+  const prefs = await getPrefs();
+  const providerId = prefs.providerId;
+  const provider = WAT.providers.get(providerId);
+  if (!provider) {
+    throw new Error(`Unknown provider: ${providerId}`);
+  }
+  if (providerId === "deepl") {
+    throw new Error("AI Customer Memory requires an LLM provider (e.g. DeepSeek, OpenAI, Qwen, Gemini, Claude). DeepL only supports translation.");
+  }
+
+  const providerConfig = prefs.providerConfigs?.[providerId] || {};
+  const apiKey = await WAT.secrets.getSecret(`apiKey:${providerId}`, prefs.credentialStorage);
+  if (!apiKey && !provider.isKeyOptional(providerConfig)) {
+    throw new Error("Please open extension Settings and enter your API Key.");
+  }
+
+  const endpoint = provider.buildEndpoint(providerConfig, apiKey);
+  const url = WAT.utils.validateEndpointUrl(endpoint, { allowLocalHttp: provider.allowLocalHttp });
+  const hasPerm = await chrome.permissions.contains({ origins: [url.origin + "/*"] });
+  if (!hasPerm) {
+    throw new Error(`Permission required for ${url.origin}. Please re-save in Settings.`);
+  }
+
+  const uiLocale = chrome.i18n?.getUILanguage?.() || "en";
+  const { systemPrompt, userText } = WAT.summary.buildSummaryPrompt({
+    messages,
+    previousMemory: msg.previousMemory || null,
+    uiLocale
+  });
+
+  const raw = await provider.translate(
+    {
+      text: userText,
+      systemPrompt,
+      signal: AbortSignal.timeout(45000)
+    },
+    providerConfig,
+    apiKey || ""
+  );
+
+  const memory = WAT.summary.parseSummaryResponse(raw.text, msg.previousMemory || null);
+  return { memory };
+}
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (sender.id !== chrome.runtime.id) return;
+
+  const isWhatsApp =
+    sender.url?.startsWith("https://web.whatsapp.com/") && sender.frameId === 0;
+  const isExtensionPage = sender.url?.startsWith(chrome.runtime.getURL(""));
+
+  let task;
+  if (isWhatsApp) {
+    if (message.kind === "settings") task = chrome.runtime.openOptionsPage();
+    else if (message.kind === "translate") task = handleTranslate(message);
+    else if (message.kind === "summarizeChat") task = handleSummarizeChat(message);
+    else if (message.kind === "createCustomer") task = handleCreateCustomer(message);
+    else return;
+  } else if (isExtensionPage && message.kind === "testTranslate") {
+    task = handleTranslate({
+      text: "Hello, how can I help you today?",
+      mode: "read",
+      language: message.language,
+      providerId: message.providerId
+    });
+  } else {
+    return;
+  }
+
+  task.then(
+    result => respond({ ok: true, ...(result && typeof result === "object" ? result : {}) }),
+    error => respond({ ok: false, error: error?.message || "Unexpected error" })
+  );
+  return true;
+});

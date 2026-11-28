@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title data-i18n="actionTitle">DaC WA Copilot Settings</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <main>
+    <header class="brand">
+      <span class="symbol" aria-hidden="true">C</span>
+      <div>
+        <h1 data-i18n="settingsTitle">DaC WA Copilot</h1>
+        <small data-i18n="settingsSubtitle">WhatsApp Web · Open Source</small>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button type="button" role="tab" aria-selected="true" data-tab="translation" data-i18n="tabTranslation">Translation</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="crm" data-i18n="tabCrm">Customer CRM</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="advanced" data-i18n="tabAdvanced">General</button>
+    </nav>
+
+    <!-- Translation Tab -->
+    <section id="panel-translation" class="tab-panel">
+      <form id="translationForm">
+        <div class="card">
+          <label for="providerId" data-i18n="providerLabel">AI Provider</label>
+          <select id="providerId"></select>
+
+          <div id="modelSelectRow">
+            <label for="modelSelect" data-i18n="modelLabel">Model</label>
+            <select id="modelSelect"></select>
+          </div>
+
+          <div id="customModelRow" hidden>
+            <label for="model" data-i18n="customModelLabel">Custom Model ID</label>
+            <input id="model" maxlength="120" spellcheck="false" data-i18n-placeholder="customModelPlaceholder">
+          </div>
+
+          <div class="label-row">
+            <label for="apiKey" data-i18n="apiKeyLabel">API Key</label>
+            <a id="getKeyLink" href="#" target="_blank" rel="noreferrer" hidden></a>
+          </div>
+          <input id="apiKey" type="password" autocomplete="off" spellcheck="false" data-i18n-placeholder="apiKeyPlaceholder">
+          <p id="keyInfo" class="hint"></p>
+
+          <details id="advancedProviderDetails" class="sub-details">
+            <summary data-i18n="advancedModelToggle">Advanced: Custom API Base URL</summary>
+            <label for="baseUrl" data-i18n="baseUrlLabel">API Base URL</label>
+            <input id="baseUrl" type="url" spellcheck="false" placeholder="https://api.deepseek.com/v1" required>
+          </details>
+        </div>
+
+        <div class="card">
+          <div class="row-2">
+            <div>
+              <label for="readLanguage" data-i18n="readLangLabel">Translate incoming to</label>
+              <select id="readLanguage"></select>
+            </div>
+            <div>
+              <label for="replyLanguage" data-i18n="replyLangLabel">Translate replies to</label>
+              <select id="replyLanguage"></select>
+            </div>
+          </div>
+
+          <label class="toggle"><input id="autoRead" type="checkbox"><span data-i18n="autoReadLabel">Auto-translate visible messages</span></label>
+          <label class="toggle"><input id="autoDraft" type="checkbox"><span data-i18n="autoDraftLabel">Auto-translate draft after typing pauses</span></label>
+
+          <label for="draftPosition" data-i18n="draftPositionLabel">Draft preview position</label>
+          <select id="draftPosition">
+            <option value="above" data-i18n="posAbove">Above input box</option>
+            <option value="below" data-i18n="posBelow">Below input box</option>
+          </select>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="primary" data-i18n="saveSettings">Save Settings</button>
+          <button type="button" id="testBtn" data-i18n="testConnection">Test Translation</button>
+          <button type="button" id="clearKeyBtn" hidden data-i18n="clearKey">Clear Key</button>
+        </div>
+        <p id="translationStatus" class="status" role="status"></p>
+      </form>
+    </section>
+
+    <!-- CRM Tab -->
+    <section id="panel-crm" class="tab-panel" hidden>
+      <form id="crmForm">
+        <div class="card">
+          <label class="toggle"><input id="crmEnabled" type="checkbox"><span data-i18n="crmEnableLabel">Enable Customer Filing button in WhatsApp</span></label>
+
+          <div id="crmFields">
+            <label for="crmAdapterId" data-i18n="crmAdapterLabel">Customer Storage / CRM Target</label>
+            <select id="crmAdapterId"></select>
+
+            <div id="crmLocalSection">
+              <p id="crmLocalStats" class="hint"></p>
+              <div class="actions" style="margin-top:10px">
+                <button type="button" id="exportCsvBtn" data-i18n="crmExportCsv">Export CSV</button>
+                <button type="button" id="exportJsonBtn" data-i18n="crmExportJson">Export JSON</button>
+                <button type="button" id="clearLocalBtn" class="danger" data-i18n="crmClearLocal">Clear Local Records</button>
+              </div>
+            </div>
+
+            <div id="crmWebhookSection" hidden>
+              <label for="crmEndpoint" data-i18n="crmEndpointLabel">Webhook / CRM Endpoint (HTTPS)</label>
+              <input id="crmEndpoint" type="url" spellcheck="false" placeholder="https://example.com/api/customers">
+
+              <label for="crmAuthType" data-i18n="crmAuthTypeLabel">Authentication</label>
+              <select id="crmAuthType">
+                <option value="bearer" data-i18n="crmAuthBearer">Bearer Token</option>
+                <option value="header" data-i18n="crmAuthHeader">Custom Header</option>
+                <option value="none" data-i18n="crmAuthNone">None</option>
+              </select>
+
+              <div id="crmHeaderNameRow" hidden>
+                <label for="crmHeaderName" data-i18n="crmHeaderNameLabel">Custom Header Name</label>
+                <input id="crmHeaderName" spellcheck="false" placeholder="X-API-Key">
+              </div>
+
+              <div id="crmTokenRow">
+                <label for="crmToken" data-i18n="crmTokenLabel">Access Token / Secret</label>
+                <input id="crmToken" type="password" autocomplete="off" spellcheck="false">
+                <p id="crmTokenInfo" class="hint"></p>
+              </div>
+
+              <label for="crmPayloadTemplate" data-i18n="crmPayloadTemplateLabel">Custom JSON Payload Template (optional)</label>
+              <textarea id="crmPayloadTemplate" rows="4" spellcheck="false" placeholder='{"contact": "{{name}}", "phone": "{{whatsapp}}", "notes": "{{inquiry}}"}'></textarea>
+              <p class="hint" data-i18n="crmPayloadTemplateHint"></p>
+            </div>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="primary" data-i18n="crmSaveBtn">Save CRM Settings</button>
+          <button type="button" id="crmDisconnectBtn" hidden data-i18n="crmDisconnectBtn">Disconnect</button>
+        </div>
+        <p id="crmStatus" class="status" role="status"></p>
+      </form>
+    </section>
+
+    <!-- General & Security Tab -->
+    <section id="panel-advanced" class="tab-panel" hidden>
+      <form id="advancedForm">
+        <div class="card">
+          <label for="customPrompt" data-i18n="customPromptLabel">Custom tone / glossary (optional)</label>
+          <textarea id="customPrompt" rows="4" maxlength="1500" data-i18n-placeholder="customPromptPlaceholder"></textarea>
+
+          <label class="toggle"><input id="perChatLanguage" type="checkbox"><span data-i18n="perChatLangLabel">Remember languages per chat</span></label>
+
+          <label for="credentialStorage" data-i18n="credentialStorageLabel">API Key &amp; Token Storage</label>
+          <select id="credentialStorage">
+            <option value="local" data-i18n="storageLocal">Local storage</option>
+            <option value="session" data-i18n="storageSession">Session only</option>
+          </select>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="primary" data-i18n="saveSettings">Save Settings</button>
+        </div>
+        <p id="advancedStatus" class="status" role="status"></p>
+      </form>
+    </section>
+  </main>
+
+  <script src="../shared/i18n.js"></script>
+  <script src="../shared/preferences.js"></script>
+  <script src="../shared/utils.js"></script>
+  <script src="../shared/secrets.js"></script>
+  <script src="../providers/registry.js"></script>
+  <script src="../providers/openai-compatible.js"></script>
+  <script src="../providers/gemini.js"></script>
+  <script src="../providers/anthropic.js"></script>
+  <script src="../providers/deepl.js"></script>
+  <script src="../crm/registry.js"></script>
+  <script src="../crm/local.js"></script>
+  <script src="../crm/webhook.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>

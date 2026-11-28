@@ -1,0 +1,16 @@
+/* Only the extension's dock gets sized. WhatsApp owns the editable row and its buttons. */
+[data-wat-ui][data-dock] {
+  box-sizing: border-box;
+  max-height: 30vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+[data-wat-ui][data-dock="stack"] {
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: auto;
+}
+[data-wat-ui][data-dock="floating"] {
+  position: fixed;
+  z-index: 3;
+}

@@ -1,0 +1,397 @@
+(function () {
+  const { t, applyI18n } = WAT.i18n;
+  const $ = id => document.getElementById(id);
+
+  applyI18n(document);
+
+  let prefs = WAT.prefs.mergePreferences({});
+
+  // Populate dropdowns
+  for (const provider of WAT.providers.list()) {
+    $("providerId").add(new Option(provider.name, provider.id));
+  }
+  for (const id of ["readLanguage", "replyLanguage"]) {
+    WAT.prefs.fillLanguages($(id));
+  }
+  for (const adapter of WAT.crm.list()) {
+    $("crmAdapterId").add(new Option(adapter.name, adapter.id));
+  }
+
+  // Tab switching
+  const tabButtons = document.querySelectorAll(".tabs button");
+  tabButtons.forEach(btn => {
+    btn.onclick = () => {
+      const target = btn.dataset.tab;
+      tabButtons.forEach(b => b.setAttribute("aria-selected", String(b === btn)));
+      document.querySelectorAll(".tab-panel").forEach(p => {
+        p.hidden = p.id !== `panel-${target}`;
+      });
+    };
+  });
+
+  async function refreshKeyInfo(providerId) {
+    const existing = await WAT.secrets.getSecret(`apiKey:${providerId}`, prefs.credentialStorage);
+    const hasKey = Boolean(existing);
+    $("clearKeyBtn").hidden = !hasKey;
+    $("keyInfo").textContent = hasKey
+      ? prefs.credentialStorage === "local"
+        ? t("keySavedLocal")
+        : t("keySavedSession")
+      : t("keyNotSet");
+  }
+
+  const CUSTOM_MODEL_VALUE = "__custom__";
+
+  function syncCustomModelVisibility(provider) {
+    if (!provider?.requiresModel) {
+      $("modelSelectRow").hidden = true;
+      $("customModelRow").hidden = true;
+      $("model").required = false;
+      return;
+    }
+    const hasPresets = Array.isArray(provider.models) && provider.models.length > 0;
+    $("modelSelectRow").hidden = !hasPresets;
+    const useCustomInput = !hasPresets || $("modelSelect").value === CUSTOM_MODEL_VALUE;
+    $("customModelRow").hidden = !useCustomInput;
+    $("model").required = useCustomInput;
+  }
+
+  function renderProviderFields(providerId) {
+    const provider = WAT.providers.get(providerId);
+    const cfg = prefs.providerConfigs[providerId] || {};
+    const savedModel = cfg.model || provider?.defaultModel || "";
+
+    $("baseUrl").value = cfg.baseUrl || provider?.defaultBaseUrl || "";
+    $("apiKey").value = "";
+    $("advancedProviderDetails").open = Boolean(provider?.expandAdvanced);
+
+    const select = $("modelSelect");
+    select.textContent = "";
+    const models = Array.isArray(provider?.models) ? provider.models : [];
+    for (const m of models) {
+      select.add(new Option(m.label, m.id));
+    }
+    if (models.length > 0) {
+      select.add(new Option(t("customModelOption"), CUSTOM_MODEL_VALUE));
+      const matched = models.some(m => m.id === savedModel);
+      select.value = matched ? savedModel : CUSTOM_MODEL_VALUE;
+      $("model").value = matched ? "" : savedModel;
+    } else {
+      $("model").value = savedModel;
+    }
+    syncCustomModelVisibility(provider);
+
+    const keyLink = $("getKeyLink");
+    if (provider?.keyUrl) {
+      keyLink.href = provider.keyUrl;
+      keyLink.textContent = t("getApiKeyLink", provider.shortName || provider.name);
+      keyLink.hidden = false;
+    } else {
+      keyLink.hidden = true;
+    }
+    refreshKeyInfo(providerId);
+  }
+
+  function renderCrmFields() {
+    const enabled = $("crmEnabled").checked;
+    $("crmFields").hidden = !enabled;
+    const adapterId = $("crmAdapterId").value;
+    $("crmLocalSection").hidden = adapterId !== "local";
+    $("crmWebhookSection").hidden = adapterId !== "webhook";
+
+    const authType = $("crmAuthType").value;
+    $("crmHeaderNameRow").hidden = authType !== "header";
+    $("crmTokenRow").hidden = authType === "none";
+    $("crmDisconnectBtn").hidden = adapterId !== "webhook" || !prefs.crmConfig.endpoint;
+  }
+
+  async function refreshLocalCrmStats() {
+    const localAdapter = WAT.crm.get("local");
+    const data = await chrome.storage.local.get(localAdapter.STORAGE_KEY);
+    const count = Array.isArray(data[localAdapter.STORAGE_KEY]) ? data[localAdapter.STORAGE_KEY].length : 0;
+    $("crmLocalStats").textContent = t("crmLocalStats", String(count));
+    $("exportCsvBtn").disabled = count === 0;
+    $("exportJsonBtn").disabled = count === 0;
+    $("clearLocalBtn").disabled = count === 0;
+  }
+
+  async function refreshCrmTokenInfo() {
+    const crmAuth = await WAT.secrets.getSecret("crmAuth", prefs.credentialStorage);
+    const hasToken = Boolean(crmAuth?.token && crmAuth.endpoint === prefs.crmConfig.endpoint);
+    $("crmTokenInfo").textContent = hasToken
+      ? prefs.credentialStorage === "local"
+        ? t("keySavedLocal")
+        : t("keySavedSession")
+      : t("keyNotSet");
+  }
+
+  async function init() {
+    const stored = await chrome.storage.local.get(null);
+    prefs = WAT.prefs.mergePreferences(stored);
+
+    $("providerId").value = prefs.providerId;
+    renderProviderFields(prefs.providerId);
+    $("readLanguage").value = prefs.readLanguage;
+    $("replyLanguage").value = prefs.replyLanguage;
+    $("autoRead").checked = prefs.autoRead;
+    $("autoDraft").checked = prefs.autoDraft;
+    $("draftPosition").value = prefs.draftPosition;
+
+    $("crmEnabled").checked = prefs.crmEnabled;
+    $("crmAdapterId").value = prefs.crmAdapterId;
+    $("crmEndpoint").value = prefs.crmConfig.endpoint || "";
+    $("crmAuthType").value = prefs.crmConfig.authType || "bearer";
+    $("crmHeaderName").value = prefs.crmConfig.headerName || "X-API-Key";
+    $("crmPayloadTemplate").value = prefs.crmConfig.payloadTemplate || "";
+    renderCrmFields();
+    await Promise.all([refreshLocalCrmStats(), refreshCrmTokenInfo()]);
+
+    $("customPrompt").value = prefs.customPrompt || "";
+    $("perChatLanguage").checked = Boolean(prefs.perChatLanguage);
+    $("credentialStorage").value = prefs.credentialStorage || "session";
+  }
+
+  $("providerId").onchange = () => {
+    renderProviderFields($("providerId").value);
+    $("translationStatus").textContent = "";
+  };
+
+  $("modelSelect").onchange = () => {
+    const provider = WAT.providers.get($("providerId").value);
+    syncCustomModelVisibility(provider);
+    if ($("modelSelect").value === CUSTOM_MODEL_VALUE) {
+      $("model").focus();
+    }
+  };
+
+  async function persistTranslationForm() {
+    const providerId = $("providerId").value;
+    const provider = WAT.providers.get(providerId);
+    const baseUrl = $("baseUrl").value.trim();
+    const hasPresets = Array.isArray(provider?.models) && provider.models.length > 0;
+    const model = !provider?.requiresModel
+      ? ""
+      : hasPresets && $("modelSelect").value !== CUSTOM_MODEL_VALUE
+        ? $("modelSelect").value
+        : $("model").value.trim();
+    const keyInput = $("apiKey").value.trim();
+
+    if (keyInput && /\s/.test(keyInput)) {
+      throw new Error("API Key contains whitespace. Please re-paste.");
+    }
+
+    const nextProviderCfg = {
+      ...(prefs.providerConfigs[providerId] || {}),
+      baseUrl,
+      model
+    };
+
+    const existingKey = await WAT.secrets.getSecret(`apiKey:${providerId}`, prefs.credentialStorage);
+    const effectiveKey = keyInput || existingKey || "";
+    const endpoint = provider.buildEndpoint(nextProviderCfg, effectiveKey);
+    const url = WAT.utils.validateEndpointUrl(endpoint, { allowLocalHttp: provider.allowLocalHttp });
+
+    const granted = await chrome.permissions.request({ origins: [url.origin + "/*"] });
+    if (!granted) throw new Error(t("errPermissionDenied"));
+
+    if (keyInput) {
+      await WAT.secrets.setSecret(`apiKey:${providerId}`, keyInput, prefs.credentialStorage);
+      $("apiKey").value = "";
+    }
+
+    const nextConfigs = { ...prefs.providerConfigs, [providerId]: nextProviderCfg };
+    await chrome.storage.local.set({
+      providerId,
+      providerConfigs: nextConfigs,
+      readLanguage: $("readLanguage").value,
+      replyLanguage: $("replyLanguage").value,
+      autoRead: $("autoRead").checked,
+      autoDraft: $("autoDraft").checked,
+      draftPosition: $("draftPosition").value,
+      ...(keyInput ? { apiKeyUpdatedAt: Date.now() } : {})
+    });
+
+    prefs.providerId = providerId;
+    prefs.providerConfigs = nextConfigs;
+    await refreshKeyInfo(providerId);
+  }
+
+  $("translationForm").onsubmit = async event => {
+    event.preventDefault();
+    try {
+      await persistTranslationForm();
+      $("translationStatus").textContent = t("statusSaved");
+    } catch (error) {
+      $("translationStatus").textContent = error.message;
+    }
+  };
+
+  $("testBtn").onclick = async () => {
+    $("testBtn").disabled = true;
+    $("translationStatus").textContent = t("statusTesting");
+    try {
+      await persistTranslationForm();
+      const reply = await chrome.runtime.sendMessage({
+        kind: "testTranslate",
+        providerId: $("providerId").value,
+        language: $("readLanguage").value
+      });
+      if (!reply?.ok) throw new Error(reply?.error || "Test failed.");
+      $("translationStatus").textContent = t("statusTestSuccess", reply.text);
+    } catch (error) {
+      $("translationStatus").textContent = error.message;
+    } finally {
+      $("testBtn").disabled = false;
+    }
+  };
+
+  $("clearKeyBtn").onclick = async () => {
+    try {
+      await WAT.secrets.removeSecret(`apiKey:${$("providerId").value}`);
+      $("apiKey").value = "";
+      await refreshKeyInfo($("providerId").value);
+      $("translationStatus").textContent = t("statusKeyCleared");
+    } catch {
+      $("translationStatus").textContent = t("statusLoadError");
+    }
+  };
+
+  for (const name of ["autoRead", "autoDraft", "draftPosition"]) {
+    $(name).onchange = async () => {
+      const value = $(name).type === "checkbox" ? $(name).checked : $(name).value;
+      try {
+        await chrome.storage.local.set({ [name]: value });
+        $("translationStatus").textContent = t("statusSavedLive");
+      } catch {
+        $("translationStatus").textContent = t("statusLoadError");
+      }
+    };
+  }
+
+  // CRM handlers
+  $("crmEnabled").onchange = renderCrmFields;
+  $("crmAdapterId").onchange = renderCrmFields;
+  $("crmAuthType").onchange = renderCrmFields;
+
+  $("crmForm").onsubmit = async event => {
+    event.preventDefault();
+    try {
+      const crmEnabled = $("crmEnabled").checked;
+      const crmAdapterId = $("crmAdapterId").value;
+      const crmConfig = {
+        endpoint: $("crmEndpoint").value.trim(),
+        authType: $("crmAuthType").value,
+        headerName: $("crmHeaderName").value.trim() || "X-API-Key",
+        payloadTemplate: $("crmPayloadTemplate").value.trim()
+      };
+
+      if (crmEnabled && crmAdapterId === "webhook") {
+        const url = WAT.utils.validateEndpointUrl(crmConfig.endpoint, { allowLocalHttp: false });
+        crmConfig.endpoint = url.href;
+        if (crmConfig.payloadTemplate) {
+          JSON.parse(crmConfig.payloadTemplate);
+        }
+        const granted = await chrome.permissions.request({ origins: [url.origin + "/*"] });
+        if (!granted) throw new Error(t("errPermissionDenied"));
+
+        const tokenInput = $("crmToken").value.trim();
+        if (/\s/.test(tokenInput)) throw new Error("Token contains whitespace.");
+        if (crmConfig.authType !== "none") {
+          const existing = await WAT.secrets.getSecret("crmAuth", prefs.credentialStorage);
+          if (!tokenInput && (!existing?.token || existing.endpoint !== url.href)) {
+            throw new Error("Please enter an access token for this endpoint.");
+          }
+          if (tokenInput) {
+            await WAT.secrets.setSecret("crmAuth", { endpoint: url.href, token: tokenInput }, prefs.credentialStorage);
+            $("crmToken").value = "";
+          }
+        }
+      }
+
+      await chrome.storage.local.set({ crmEnabled, crmAdapterId, crmConfig });
+      prefs.crmEnabled = crmEnabled;
+      prefs.crmAdapterId = crmAdapterId;
+      prefs.crmConfig = crmConfig;
+      renderCrmFields();
+      await refreshCrmTokenInfo();
+      $("crmStatus").textContent = t("statusSaved");
+    } catch (error) {
+      $("crmStatus").textContent = error.message;
+    }
+  };
+
+  $("crmDisconnectBtn").onclick = async () => {
+    try {
+      await WAT.secrets.removeSecret("crmAuth");
+      const nextConfig = { ...prefs.crmConfig, endpoint: "" };
+      await chrome.storage.local.set({ crmConfig: nextConfig });
+      prefs.crmConfig = nextConfig;
+      $("crmEndpoint").value = "";
+      $("crmToken").value = "";
+      renderCrmFields();
+      await refreshCrmTokenInfo();
+      $("crmStatus").textContent = t("statusSaved");
+    } catch {
+      $("crmStatus").textContent = t("statusLoadError");
+    }
+  };
+
+  function downloadFile(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  $("exportCsvBtn").onclick = async () => {
+    const localAdapter = WAT.crm.get("local");
+    const data = await chrome.storage.local.get(localAdapter.STORAGE_KEY);
+    const records = data[localAdapter.STORAGE_KEY] || [];
+    downloadFile(`whatsapp-customers-${new Date().toISOString().slice(0, 10)}.csv`, localAdapter.toCsv(records), "text/csv;charset=utf-8");
+  };
+
+  $("exportJsonBtn").onclick = async () => {
+    const localAdapter = WAT.crm.get("local");
+    const data = await chrome.storage.local.get(localAdapter.STORAGE_KEY);
+    const records = data[localAdapter.STORAGE_KEY] || [];
+    downloadFile(`whatsapp-customers-${new Date().toISOString().slice(0, 10)}.json`, localAdapter.toJson(records), "application/json;charset=utf-8");
+  };
+
+  $("clearLocalBtn").onclick = async () => {
+    const localAdapter = WAT.crm.get("local");
+    await chrome.storage.local.remove(localAdapter.STORAGE_KEY);
+    await refreshLocalCrmStats();
+    $("crmStatus").textContent = t("statusSaved");
+  };
+
+  // Advanced / Security handlers
+  $("advancedForm").onsubmit = async event => {
+    event.preventDefault();
+    try {
+      const nextMode = $("credentialStorage").value;
+      if (nextMode !== prefs.credentialStorage) {
+        const secretKeys = [...WAT.providers.list().map(p => `apiKey:${p.id}`), "crmAuth"];
+        await WAT.secrets.migrateSecrets(secretKeys, nextMode);
+      }
+      await chrome.storage.local.set({
+        customPrompt: $("customPrompt").value.trim(),
+        perChatLanguage: $("perChatLanguage").checked,
+        credentialStorage: nextMode
+      });
+      prefs.credentialStorage = nextMode;
+      prefs.customPrompt = $("customPrompt").value.trim();
+      prefs.perChatLanguage = $("perChatLanguage").checked;
+      await Promise.all([refreshKeyInfo($("providerId").value), refreshCrmTokenInfo()]);
+      $("advancedStatus").textContent = t("statusSaved");
+    } catch (error) {
+      $("advancedStatus").textContent = error.message || t("statusLoadError");
+    }
+  };
+
+  init().catch(() => {
+    $("translationStatus").textContent = t("statusLoadError");
+  });
+})();
