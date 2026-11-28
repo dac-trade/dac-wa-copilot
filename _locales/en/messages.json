@@ -143,6 +143,18 @@
   "crmEndpointLabel": {
     "message": "Webhook / CRM Endpoint (HTTPS)"
   },
+  "crmAiPromptHint": {
+    "message": "Integrating your own CRM? Copy our spec prompt and paste it directly into Cursor / Codex / Claude Code."
+  },
+  "crmCopyPromptBtn": {
+    "message": "Copy AI Prompt"
+  },
+  "crmPromptCopiedBtn": {
+    "message": "Copied ✓"
+  },
+  "crmPromptCopiedStatus": {
+    "message": "AI integration prompt copied! Paste it into Cursor / Codex / Claude Code."
+  },
   "crmAuthTypeLabel": {
     "message": "Authentication"
   },

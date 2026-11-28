@@ -123,6 +123,11 @@
             </div>
 
             <div id="crmWebhookSection" hidden>
+              <div class="ai-prompt-box">
+                <span class="hint" data-i18n="crmAiPromptHint">Paste our spec prompt into Cursor / Codex / Claude Code to auto-integrate your CRM.</span>
+                <button type="button" id="copyCrmPromptBtn" class="prompt-btn" data-i18n="crmCopyPromptBtn">Copy AI Integration Prompt</button>
+              </div>
+
               <label for="crmEndpoint" data-i18n="crmEndpointLabel">Webhook / CRM Endpoint (HTTPS)</label>
               <input id="crmEndpoint" type="url" spellcheck="false" placeholder="https://example.com/api/customers">
 

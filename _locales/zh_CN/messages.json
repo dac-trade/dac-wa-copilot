@@ -143,6 +143,18 @@
   "crmEndpointLabel": {
     "message": "Webhook / CRM 接口地址 (HTTPS)"
   },
+  "crmAiPromptHint": {
+    "message": "自建 CRM 对接神器：一键复制接口规范，直接发给 Cursor / Codex / Claude Code 自动帮你写好或兼容接口。"
+  },
+  "crmCopyPromptBtn": {
+    "message": "复制 AI 对接提示词"
+  },
+  "crmPromptCopiedBtn": {
+    "message": "已复制 ✓"
+  },
+  "crmPromptCopiedStatus": {
+    "message": "已复制 AI 对接提示词，直接粘贴给 Cursor / Codex / Claude Code 即可。"
+  },
   "crmAuthTypeLabel": {
     "message": "认证方式"
   },

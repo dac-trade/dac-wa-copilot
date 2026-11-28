@@ -517,6 +517,36 @@ button:disabled {
 .crm-del-btn:hover {
   background: var(--danger-bg);
 }
+.ai-prompt-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  border: 1px dashed var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ai-prompt-box .hint {
+  margin: 0;
+  color: var(--fg);
+  flex: 1;
+  min-width: 170px;
+}
+.prompt-btn {
+  background: var(--surface);
+  color: var(--primary);
+  border: 1px solid var(--primary);
+  padding: 6px 11px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.prompt-btn:hover {
+  background: var(--primary);
+  color: var(--primary-fg);
+}
 .crm-pagination {
   display: flex;
   align-items: center;

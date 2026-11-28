@@ -89,3 +89,13 @@ test("webhook CRM supports custom payload templates and custom auth headers", as
     note: "Need pricing"
   });
 });
+
+test("webhook CRM generates localized AI integration prompt matching auth mode", () => {
+  const zhBearer = webhookCrm.buildIntegrationPrompt({ authType: "bearer", locale: "zh-CN" });
+  assert.match(zhBearer, /Authorization: Bearer/);
+  assert.match(zhBearer, /Idempotency-Key/);
+
+  const enHeader = webhookCrm.buildIntegrationPrompt({ authType: "header", headerName: "X-CRM-Secret", locale: "en-US" });
+  assert.match(enHeader, /X-CRM-Secret/);
+  assert.match(enHeader, /customer_id/);
+});

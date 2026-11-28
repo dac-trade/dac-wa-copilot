@@ -401,6 +401,27 @@
   $("crmAdapterId").onchange = renderCrmFields;
   $("crmAuthType").onchange = renderCrmFields;
 
+  $("copyCrmPromptBtn").onclick = async () => {
+    const webhookAdapter = WAT.crm.get("webhook");
+    const locale = chrome.i18n?.getUILanguage?.() || navigator.language || "zh";
+    const prompt = webhookAdapter.buildIntegrationPrompt({
+      authType: $("crmAuthType").value,
+      headerName: $("crmHeaderName").value.trim() || "X-API-Key",
+      locale
+    });
+    try {
+      await navigator.clipboard.writeText(prompt);
+      const btn = $("copyCrmPromptBtn");
+      btn.textContent = t("crmPromptCopiedBtn");
+      $("crmStatus").textContent = t("crmPromptCopiedStatus");
+      setTimeout(() => {
+        btn.textContent = t("crmCopyPromptBtn");
+      }, 2200);
+    } catch {
+      $("crmStatus").textContent = t("statusLoadError");
+    }
+  };
+
   $("crmForm").onsubmit = async event => {
     event.preventDefault();
     try {
