@@ -214,6 +214,77 @@ async function handleSuggestReplies(msg) {
   return { suggestions };
 }
 
+async function handleTranscribeVoice(msg) {
+  const audioBase64 = typeof msg.audioBase64 === "string" ? msg.audioBase64.trim() : "";
+  if (!audioBase64) throw new Error("No audio data captured.");
+  if (audioBase64.length > 16 * 1024 * 1024) {
+    throw new Error("Voice message is too large (over 12 MB).");
+  }
+
+  const prefs = await getPrefs();
+  const providerId = prefs.providerId;
+  const provider = WAT.providers.get(providerId);
+  if (!provider) throw new Error(`Unknown provider: ${providerId}`);
+
+  const canGemini = typeof provider.transcribeAndTranslate === "function";
+  const canOpenAI = Boolean(provider.supportsAudioTranscribe && typeof provider.transcribeAudio === "function");
+  if (!canGemini && !canOpenAI) {
+    throw new Error(
+      "当前所选平台暂不支持语音转文字，请在「设置 → 翻译设置」切换到 Google Gemini 或 OpenAI（或支持音频转写的自定义接口）。"
+    );
+  }
+
+  const providerConfig = prefs.providerConfigs?.[providerId] || {};
+  const apiKey = await WAT.secrets.getSecret(`apiKey:${providerId}`, prefs.credentialStorage);
+  if (!apiKey && !provider.isKeyOptional(providerConfig)) {
+    throw new Error("Please open extension Settings and enter your API Key.");
+  }
+
+  const endpoint = provider.buildEndpoint(providerConfig, apiKey);
+  const url = WAT.utils.validateEndpointUrl(endpoint, { allowLocalHttp: provider.allowLocalHttp });
+  const hasPerm = await chrome.permissions.contains({ origins: [url.origin + "/*"] });
+  if (!hasPerm) {
+    throw new Error(`Permission required for ${url.origin}. Please re-save in Settings.`);
+  }
+
+  const language = msg.language || prefs.readLanguage;
+  const targetEnglishName = WAT.prefs.languages[language]?.[1] || "Simplified Chinese";
+  const mimeType = String(msg.mimeType || "audio/ogg").split(";")[0].trim() || "audio/ogg";
+
+  if (canGemini) {
+    return provider.transcribeAndTranslate(
+      {
+        audioBase64,
+        mimeType,
+        targetEnglishName,
+        customPrompt: prefs.customPrompt,
+        signal: AbortSignal.timeout(45000)
+      },
+      providerConfig,
+      apiKey || ""
+    );
+  }
+
+  const { transcript } = await provider.transcribeAudio(
+    { audioBase64, mimeType, signal: AbortSignal.timeout(45000) },
+    providerConfig,
+    apiKey || ""
+  );
+  const translated = await provider.translate(
+    {
+      text: transcript,
+      mode: "read",
+      targetLang: language,
+      targetEnglishName,
+      customPrompt: prefs.customPrompt,
+      signal: AbortSignal.timeout(30000)
+    },
+    providerConfig,
+    apiKey || ""
+  );
+  return { transcript, translation: translated.text };
+}
+
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id) return;
 
@@ -227,6 +298,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     else if (message.kind === "translate") task = handleTranslate(message);
     else if (message.kind === "summarizeChat") task = handleSummarizeChat(message);
     else if (message.kind === "suggestReplies") task = handleSuggestReplies(message);
+    else if (message.kind === "transcribeVoice") task = handleTranscribeVoice(message);
     else if (message.kind === "createCustomer") task = handleCreateCustomer(message);
     else return;
   } else if (isExtensionPage && message.kind === "testTranslate") {

@@ -17,6 +17,10 @@
       .action{background:var(--wat-primary);color:#ffffff;border-color:transparent;box-shadow:0 1px 3px rgba(0,128,105,0.22)}
       .action:hover:not(:disabled){background:var(--wat-primary-hover);color:#ffffff;border-color:transparent}
       #memory.has-memory{border-color:var(--wat-accent);background:var(--wat-chip-bg);color:var(--wat-chip-fg)}
+      .time-pill{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--wat-surface);border:1px solid var(--wat-border);color:var(--wat-muted);white-space:nowrap}
+      .time-pill[data-status="working"]{color:var(--wat-chip-fg);border-color:var(--wat-accent)}
+      .time-pill[data-status="night"]{color:#dc2626;border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.08)}
+      :host([data-theme="dark"]) .time-pill[data-status="night"]{color:#fca5a5}
       .brand-badge{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:3px 8px 3px 5px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--wat-muted);font-size:11.5px;font-weight:600;letter-spacing:0.01em}
       .brand-badge:hover{background:var(--wat-surface);border-color:var(--wat-border);color:var(--wat-fg)}
       .brand-badge svg{width:17px;height:17px;flex-shrink:0;border-radius:4px;display:block}
@@ -38,6 +42,7 @@
       <button type="button" id="suggest">${t("barSuggest")}</button>
       <button type="button" id="memory">${t("barMemory")}</button>
       <button type="button" id="customer">${t("barCustomer")}</button>
+      <span id="localTime" class="time-pill" hidden></span>
       <button type="button" id="brand" class="brand-badge" title="${t("panelSettings")}">${BRAND_SVG}<span>DaC WA Copilot</span></button>
       </div><div class="preview" hidden><output aria-live="polite" dir="auto"></output>
       <button type="button" class="action" id="apply" hidden>${t("barUseTranslation")}</button></div>`;
@@ -49,6 +54,7 @@
     const suggestButton = q("#suggest");
     const memoryButton = q("#memory");
     const customerButton = q("#customer");
+    const localTimeEl = q("#localTime");
     const output = q("output");
 
     let editor = null;
@@ -90,6 +96,28 @@
       };
     }
 
+    function updateLocalTimePill() {
+      if (!WAT.timezone) {
+        localTimeEl.hidden = true;
+        return;
+      }
+      const mem = chatKey ? prefs.chatMemories?.[chatKey] : null;
+      const crmMatch = (prefs.crmLocalRecords || []).find(
+        r => (chat && r.name === chat) || (chat && r.whatsapp === WAT.utils.normalizePhone(chat))
+      );
+      const country = mem?.contact?.country || crmMatch?.country || "";
+      const phone = crmMatch?.whatsapp || chat || "";
+      const info = WAT.timezone.getLocalTimeInfo({ country, phone });
+      if (!info) {
+        localTimeEl.hidden = true;
+        return;
+      }
+      localTimeEl.hidden = false;
+      localTimeEl.dataset.status = info.status;
+      localTimeEl.textContent = `🕒 ${info.label} ${info.time}`;
+      localTimeEl.title = `${info.label} ${info.time} (${info.statusLabel})`;
+    }
+
     function syncControls() {
       const resolved = WAT.prefs.resolveChatLanguages(prefs, chatKey);
       q("#readLanguage").value = resolved.readLanguage;
@@ -102,7 +130,10 @@
       const hasMem = Boolean(mem && (mem.stage || mem.summary || mem.quotes?.length || mem.notes));
       memoryButton.classList.toggle("has-memory", hasMem);
       memoryButton.textContent = mem?.stage ? `${t("barMemory")} · ${mem.stage}` : hasMem ? `${t("barMemory")} ●` : t("barMemory");
+      updateLocalTimePill();
     }
+
+    setInterval(updateLocalTimePill, 60000);
 
     function render() {
       const busy = queued || running === revision;

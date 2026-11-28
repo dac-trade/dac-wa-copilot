@@ -18,6 +18,7 @@
 
     <nav class="tabs" role="tablist">
       <button type="button" role="tab" aria-selected="true" data-tab="translation" data-i18n="tabTranslation">Translation</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="followup" data-i18n="tabFollowup">Follow-up</button>
       <button type="button" role="tab" aria-selected="false" data-tab="crm" data-i18n="tabCrm">Customer CRM</button>
       <button type="button" role="tab" aria-selected="false" data-tab="advanced" data-i18n="tabAdvanced">General</button>
     </nav>
@@ -82,6 +83,40 @@
         </div>
         <p id="translationStatus" class="status" role="status"></p>
       </form>
+    </section>
+
+    <!-- Follow-up Board Tab -->
+    <section id="panel-followup" class="tab-panel" hidden>
+      <div class="card">
+        <div class="local-head" style="margin-top:0">
+          <p id="followupStats" class="hint"></p>
+          <button type="button" id="openFullFollowupBtn" class="link-btn" data-i18n="crmOpenFullPage">Full View ↗</button>
+        </div>
+
+        <div class="followup-controls">
+          <input id="followupSearchInput" type="search" autocomplete="off" data-i18n-placeholder="followupSearchPlaceholder">
+          <div class="row-2" style="margin-top:8px">
+            <select id="followupStageFilter" aria-label="Stage filter"></select>
+            <select id="followupSort" aria-label="Sort order">
+              <option value="stale" data-i18n="followupSortStale">Oldest follow-up first</option>
+              <option value="recent" data-i18n="followupSortRecent">Most recent first</option>
+            </select>
+          </div>
+          <label class="toggle" style="padding:8px 0 2px;border-bottom:0">
+            <input id="followupStaleOnly" type="checkbox">
+            <span data-i18n="followupStaleOnlyLabel">Show only chats not updated in 3+ days</span>
+          </label>
+        </div>
+
+        <div id="followupList" class="crm-list"></div>
+        <div id="followupPagination" class="crm-pagination" hidden>
+          <span id="followupPageInfo" class="hint"></span>
+          <div class="crm-page-controls">
+            <button type="button" id="followupPrevBtn" data-i18n="crmPrevPage">Prev</button>
+            <button type="button" id="followupNextBtn" data-i18n="crmNextPage">Next</button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- CRM Tab -->
@@ -185,6 +220,17 @@
         </div>
         <p id="advancedStatus" class="status" role="status"></p>
 
+        <div class="card">
+          <label data-i18n="backupTitle" style="margin-top:0">Backup &amp; Migration</label>
+          <p class="hint" data-i18n="backupHint" style="margin-top:2px">Export or merge-import your customer memories, local CRM records, custom prompt, and per-chat languages. API keys and tokens are never exported.</p>
+          <div class="actions" style="margin-top:10px">
+            <button type="button" id="exportBackupBtn" data-i18n="backupExportBtn">Export Backup (JSON)</button>
+            <button type="button" id="importBackupBtn" data-i18n="backupImportBtn">Import &amp; Merge Backup</button>
+            <input id="importBackupFile" type="file" accept=".json,application/json" hidden>
+          </div>
+          <p id="backupStatus" class="status" role="status" style="margin-top:8px"></p>
+        </div>
+
         <div class="card security-note">
           <div class="security-title" data-i18n="securityCardTitle">Privacy &amp; Data Safety</div>
           <p class="hint" data-i18n="securityCardBody">100% open-source &amp; local-first. Zero telemetry, zero relay servers. Customer records, chat memories, and API keys stay in your browser and are never sent to the developer.</p>
@@ -211,6 +257,9 @@
   <script src="../shared/i18n.js"></script>
   <script src="../shared/preferences.js"></script>
   <script src="../shared/utils.js"></script>
+  <script src="../shared/timezone.js"></script>
+  <script src="../shared/summary.js"></script>
+  <script src="../shared/backup.js"></script>
   <script src="../shared/secrets.js"></script>
   <script src="../providers/registry.js"></script>
   <script src="../providers/openai-compatible.js"></script>

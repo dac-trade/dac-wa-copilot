@@ -68,6 +68,77 @@
         .trim();
       if (!result) throw new Error("Gemini returned an empty translation.");
       return { text: result };
+    },
+    async transcribeAndTranslate(req, config, apiKey, fetchImpl = fetch) {
+      const endpoint = this.buildEndpoint(config);
+      const url = WAT.utils.validateEndpointUrl(endpoint, { allowLocalHttp: false });
+      if (!apiKey) throw new Error("Please configure your Gemini API Key in Settings.");
+
+      const prompt =
+        `Listen to this WhatsApp voice message carefully.\n` +
+        `1. Transcribe the exact spoken words in their original language under "transcript".\n` +
+        `2. Translate the message naturally into ${req.targetEnglishName} under "translation" (if already in ${req.targetEnglishName}, reproduce it cleanly).\n` +
+        `Return ONLY valid JSON: {"transcript":"...","translation":"..."}`;
+
+      let response;
+      try {
+        response = await fetchImpl(url.href, {
+          method: "POST",
+          credentials: "omit",
+          redirect: "error",
+          signal: req.signal,
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+          },
+          body: JSON.stringify({
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  { text: prompt },
+                  {
+                    inline_data: {
+                      mime_type: req.mimeType || "audio/ogg",
+                      data: req.audioBase64
+                    }
+                  }
+                ]
+              }
+            ]
+          })
+        });
+      } catch (error) {
+        throw new Error(
+          error.name === "TimeoutError"
+            ? "Voice transcription timed out. Please retry."
+            : `Unable to reach ${url.origin}. Please check your network.`
+        );
+      }
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(
+          WAT.providers.formatHttpError("Gemini", response.status, data.error?.status, data.error?.message)
+        );
+      }
+      const raw = (data.candidates?.[0]?.content?.parts || [])
+        .map(part => part.text || "")
+        .join("\n")
+        .trim();
+      if (!raw) throw new Error("Gemini returned an empty transcription.");
+
+      const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      const candidate = fenced ? fenced[1].trim() : raw;
+      try {
+        const parsed = JSON.parse(candidate.slice(candidate.indexOf("{"), candidate.lastIndexOf("}") + 1));
+        return {
+          transcript: String(parsed.transcript || "").trim(),
+          translation: String(parsed.translation || "").trim()
+        };
+      } catch {
+        return { transcript: "", translation: raw };
+      }
     }
   };
 

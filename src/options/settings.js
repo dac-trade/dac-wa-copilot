@@ -272,7 +272,7 @@
     $("crmHeaderName").value = prefs.crmConfig.headerName || "X-API-Key";
     $("crmPayloadTemplate").value = prefs.crmConfig.payloadTemplate || "";
     renderCrmFields();
-    await Promise.all([refreshLocalCrmStats(), refreshCrmTokenInfo()]);
+    await Promise.all([refreshLocalCrmStats(), refreshCrmTokenInfo(), refreshFollowupBoard()]);
 
     $("customPrompt").value = prefs.customPrompt || "";
     $("perChatLanguage").checked = Boolean(prefs.perChatLanguage);
@@ -540,16 +540,291 @@
   };
 
   if (location.hash === "#crm") {
-    const crmTab = document.querySelector('.tabs button[data-tab="crm"]');
-    crmTab?.click();
+    document.querySelector('.tabs button[data-tab="crm"]')?.click();
+  } else if (location.hash === "#followup") {
+    document.querySelector('.tabs button[data-tab="followup"]')?.click();
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
     const localAdapter = WAT.crm.get("local");
-    if (area === "local" && changes[localAdapter.STORAGE_KEY]) {
-      refreshLocalCrmStats();
-    }
+    if (changes[localAdapter.STORAGE_KEY]) refreshLocalCrmStats();
+    if (changes.chatMemories) refreshFollowupBoard();
   });
+
+  // Follow-up Customer Board
+  let followupCache = [];
+  let followupPage = 1;
+  const FOLLOWUP_PAGE_SIZE = 10;
+
+  function daysSince(iso) {
+    const ts = Date.parse(iso || "");
+    if (!ts) return 0;
+    return Math.max(0, Math.floor((Date.now() - ts) / 86400000));
+  }
+
+  function renderFollowupBoard() {
+    const listEl = $("followupList");
+    const pagEl = $("followupPagination");
+    const query = $("followupSearchInput").value.trim().toLowerCase();
+    const stageFilter = $("followupStageFilter").value;
+    const sortMode = $("followupSort").value;
+    const staleOnly = $("followupStaleOnly").checked;
+    listEl.textContent = "";
+
+    const staleTotal = followupCache.filter(item => item.days >= 3).length;
+    $("followupStats").textContent = t("followupStats", [String(followupCache.length), String(staleTotal)]);
+
+    if (!followupCache.length) {
+      pagEl.hidden = true;
+      const empty = document.createElement("div");
+      empty.className = "crm-empty";
+      empty.textContent = t("followupEmpty");
+      listEl.append(empty);
+      return;
+    }
+
+    let filtered = followupCache.filter(item => {
+      if (stageFilter && item.mem.stage !== stageFilter) return false;
+      if (staleOnly && item.days < 3) return false;
+      if (!query) return true;
+      const m = item.mem;
+      return [
+        item.title,
+        m.stage,
+        m.summary,
+        ...(m.quotes || []),
+        ...(m.products || []),
+        ...(m.requirements || []),
+        m.nextAction,
+        m.notes,
+        m.contact?.company,
+        m.contact?.country
+      ].some(v => String(v || "").toLowerCase().includes(query));
+    });
+
+    filtered.sort((a, b) => (sortMode === "recent" ? b.ts - a.ts : a.ts - b.ts));
+
+    if (!filtered.length) {
+      pagEl.hidden = true;
+      const empty = document.createElement("div");
+      empty.className = "crm-empty";
+      empty.textContent = t("crmSearchEmpty");
+      listEl.append(empty);
+      return;
+    }
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / FOLLOWUP_PAGE_SIZE));
+    if (followupPage > totalPages) followupPage = totalPages;
+    if (followupPage < 1) followupPage = 1;
+    const start = (followupPage - 1) * FOLLOWUP_PAGE_SIZE;
+    const pageItems = filtered.slice(start, start + FOLLOWUP_PAGE_SIZE);
+
+    pagEl.hidden = totalPages <= 1;
+    $("followupPageInfo").textContent = t("crmPageInfo", [String(followupPage), String(totalPages), String(filtered.length)]);
+    $("followupPrevBtn").disabled = followupPage <= 1;
+    $("followupNextBtn").disabled = followupPage >= totalPages;
+
+    for (const item of pageItems) {
+      const m = item.mem;
+      const card = document.createElement("div");
+      card.className = "crm-item";
+
+      const head = document.createElement("div");
+      head.className = "crm-item-head";
+      const titleWrap = document.createElement("div");
+      titleWrap.className = "crm-item-title";
+
+      const nameEl = document.createElement("span");
+      nameEl.className = "crm-item-name";
+      nameEl.textContent = item.title;
+      titleWrap.append(nameEl);
+
+      if (m.stage) {
+        const stageBadge = document.createElement("span");
+        stageBadge.className = "crm-badge";
+        stageBadge.textContent = m.stage;
+        titleWrap.append(stageBadge);
+      }
+
+      if (item.days >= 1) {
+        const stale = document.createElement("span");
+        stale.className = "stale-badge" + (item.days >= 7 ? " urgent" : "");
+        stale.textContent = t("followupDaysAgo", String(item.days));
+        titleWrap.append(stale);
+      }
+
+      const rightBtns = document.createElement("div");
+      rightBtns.style.display = "flex";
+      rightBtns.style.gap = "4px";
+
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "crm-mini-btn";
+      copyBtn.textContent = t("panelCopy");
+      copyBtn.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(WAT.summary.formatMemoryForCrm(m));
+          copyBtn.textContent = t("panelCopied");
+          setTimeout(() => {
+            copyBtn.textContent = t("panelCopy");
+          }, 1500);
+        } catch {}
+      };
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "crm-del-btn";
+      delBtn.textContent = t("crmDeleteItem");
+      delBtn.onclick = async () => {
+        const stored = await chrome.storage.local.get("chatMemories");
+        const nextMap = { ...(stored.chatMemories || {}) };
+        delete nextMap[item.chatKey];
+        await chrome.storage.local.set({ chatMemories: nextMap });
+        await refreshFollowupBoard();
+      };
+
+      rightBtns.append(copyBtn, delBtn);
+      head.append(titleWrap, rightBtns);
+      card.append(head);
+
+      const tzInfo = WAT.timezone?.getLocalTimeInfo({
+        country: m.contact?.country || "",
+        phone: item.title
+      });
+      const metaParts = [
+        tzInfo ? `🕒 ${tzInfo.label} ${tzInfo.time} (${tzInfo.statusLabel})` : "",
+        m.contact?.company || "",
+        m.contact?.country || ""
+      ].filter(Boolean);
+      if (metaParts.length) {
+        const meta = document.createElement("div");
+        meta.className = "crm-item-meta";
+        meta.textContent = metaParts.join(" · ");
+        card.append(meta);
+      }
+
+      if (m.quotes?.length) {
+        const qBox = document.createElement("div");
+        qBox.className = "quote-snippet";
+        qBox.textContent = `${t("memorySectionQuotes")}: ${m.quotes.join("；")}`;
+        card.append(qBox);
+      }
+
+      const detailLines = [];
+      if (m.nextAction) detailLines.push(`${t("memorySectionNextAction")}: ${m.nextAction}`);
+      if (m.summary) detailLines.push(m.summary);
+      if (m.notes) detailLines.push(`${t("followupNotePrefix")}${m.notes}`);
+      if (detailLines.length) {
+        const detail = document.createElement("div");
+        detail.className = "crm-item-inquiry";
+        detail.textContent = detailLines.join("\n");
+        card.append(detail);
+      }
+
+      listEl.append(card);
+    }
+  }
+
+  async function refreshFollowupBoard() {
+    const data = await chrome.storage.local.get("chatMemories");
+    const map = data.chatMemories || {};
+    const stages = new Set();
+    followupCache = Object.entries(map)
+      .filter(([, mem]) => mem && (mem.stage || mem.summary || mem.quotes?.length || mem.notes))
+      .map(([chatKey, mem]) => {
+        if (mem.stage) stages.add(mem.stage);
+        return {
+          chatKey,
+          title: mem.chatTitle || chatKey,
+          mem,
+          ts: Date.parse(mem.updatedAt || "") || 0,
+          days: daysSince(mem.updatedAt)
+        };
+      });
+
+    const stageSelect = $("followupStageFilter");
+    const prevStage = stageSelect.value;
+    stageSelect.textContent = "";
+    stageSelect.add(new Option(t("followupAllStages"), ""));
+    for (const s of stages) stageSelect.add(new Option(s, s));
+    if ([...stages].includes(prevStage)) stageSelect.value = prevStage;
+
+    renderFollowupBoard();
+  }
+
+  $("openFullFollowupBtn").onclick = () => {
+    window.open(chrome.runtime.getURL("src/options/settings.html#followup"), "_blank");
+  };
+  $("followupSearchInput").oninput = () => {
+    followupPage = 1;
+    renderFollowupBoard();
+  };
+  $("followupStageFilter").onchange = () => {
+    followupPage = 1;
+    renderFollowupBoard();
+  };
+  $("followupSort").onchange = () => {
+    followupPage = 1;
+    renderFollowupBoard();
+  };
+  $("followupStaleOnly").onchange = () => {
+    followupPage = 1;
+    renderFollowupBoard();
+  };
+  $("followupPrevBtn").onclick = () => {
+    if (followupPage > 1) {
+      followupPage--;
+      renderFollowupBoard();
+      $("followupList").scrollTop = 0;
+    }
+  };
+  $("followupNextBtn").onclick = () => {
+    followupPage++;
+    renderFollowupBoard();
+    $("followupList").scrollTop = 0;
+  };
+
+  // One-click Backup & Restore (excludes API keys & CRM tokens)
+  $("exportBackupBtn").onclick = async () => {
+    try {
+      const stored = await chrome.storage.local.get(null);
+      const version = chrome.runtime?.getManifest?.().version || "2.2.0";
+      const payload = WAT.backup.buildBackupPayload(stored, version);
+      downloadFile(
+        `dac-wa-copilot-backup-${new Date().toISOString().slice(0, 10)}.json`,
+        JSON.stringify(payload, null, 2),
+        "application/json;charset=utf-8"
+      );
+      $("backupStatus").textContent = t("backupExportedOk");
+    } catch (error) {
+      $("backupStatus").textContent = error.message || t("statusLoadError");
+    }
+  };
+
+  $("importBackupBtn").onclick = () => {
+    $("importBackupFile").value = "";
+    $("importBackupFile").click();
+  };
+
+  $("importBackupFile").onchange = async () => {
+    const file = $("importBackupFile").files?.[0];
+    if (!file) return;
+    try {
+      const rawText = await file.text();
+      const parsed = WAT.backup.parseBackupJson(rawText);
+      const current = await chrome.storage.local.get(null);
+      const { nextStorageData, stats } = WAT.backup.mergeBackupData(current, parsed);
+      await chrome.storage.local.set(nextStorageData);
+      await init();
+      $("backupStatus").textContent = t("backupImportedOk", [
+        String(stats.memoriesImported),
+        String(stats.customersImported)
+      ]);
+    } catch (error) {
+      $("backupStatus").textContent = error.message || t("statusLoadError");
+    }
+  };
 
   $("clearLocalBtn").onclick = async () => {
     if (!window.confirm(t("crmClearConfirm"))) return;

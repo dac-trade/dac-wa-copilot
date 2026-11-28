@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "__MSG_extDescription__",
   "default_locale": "en",
   "minimum_chrome_version": "116",
@@ -48,6 +48,7 @@
         "src/shared/i18n.js",
         "src/shared/preferences.js",
         "src/shared/utils.js",
+        "src/shared/timezone.js",
         "src/shared/summary.js",
         "src/shared/reply-suggest.js",
         "src/adapters/whatsapp-web.js",

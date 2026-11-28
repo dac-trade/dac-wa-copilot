@@ -17,6 +17,9 @@
   "tabTranslation": {
     "message": "Translation"
   },
+  "tabFollowup": {
+    "message": "Follow-up"
+  },
   "tabCrm": {
     "message": "Customer CRM"
   },
@@ -481,5 +484,59 @@
   },
   "securityCardBody": {
     "message": "100% open-source & local-first with zero telemetry and zero relay servers. Customer records, chat memories, and API keys stay locally in your browser and are never sent to the developer—requests go directly to your configured endpoints only."
+  },
+  "btnTranscribeVoice": {
+    "message": "🎙 Transcribe & Translate"
+  },
+  "btnTranscribing": {
+    "message": "Transcribing…"
+  },
+  "voiceTranscriptPrefix": {
+    "message": "Original: "
+  },
+  "followupStats": {
+    "message": "Tracked chats: $1 · 3+ days stale: $2"
+  },
+  "followupSearchPlaceholder": {
+    "message": "Search contact, stage, quote, product, or notes…"
+  },
+  "followupAllStages": {
+    "message": "All Stages"
+  },
+  "followupSortStale": {
+    "message": "Oldest follow-up first"
+  },
+  "followupSortRecent": {
+    "message": "Most recent first"
+  },
+  "followupStaleOnlyLabel": {
+    "message": "Only show chats not updated in 3+ days"
+  },
+  "followupEmpty": {
+    "message": "No customer memories yet. Click \"Memory\" in a WhatsApp chat to track quotes and follow-ups here."
+  },
+  "followupDaysAgo": {
+    "message": "$1d ago"
+  },
+  "followupNotePrefix": {
+    "message": "Notes: "
+  },
+  "backupTitle": {
+    "message": "Backup & Migration"
+  },
+  "backupHint": {
+    "message": "Export or smart-merge your customer memories, local CRM records, custom glossary, and chat language preferences. API keys and tokens are never exported."
+  },
+  "backupExportBtn": {
+    "message": "Export Backup (JSON)"
+  },
+  "backupImportBtn": {
+    "message": "Import & Merge Backup"
+  },
+  "backupExportedOk": {
+    "message": "Backup JSON exported (API keys & tokens excluded)."
+  },
+  "backupImportedOk": {
+    "message": "Imported! Merged $1 customer memories and $2 local CRM records."
   }
 }

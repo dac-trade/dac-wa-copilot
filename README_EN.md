@@ -24,6 +24,13 @@ A lightweight, zero-dependency, Manifest V3 browser extension for **WhatsApp Web
   - Saved locally per chat — when you reopen a chat days later, the toolbar automatically highlights the stage badge (e.g., `Memory · Quoted`) for instant, zero-token recall.
   - Incremental merge on update so earlier quotes are preserved, plus a dedicated **Manual Notes** field that AI never overwrites.
   - One-click **Fill Customer Form** to carry extracted details straight into CRM filing.
+- **🎙️ Voice Note Transcription & Translation**
+  - Click **Transcribe & Translate** right below WhatsApp voice bubbles to display both the original transcript and translation (supported via Google Gemini native audio or OpenAI Audio Transcriptions).
+- **📌 Follow-up Customer Board & 🌍 Customer Local Time**
+  - Dedicated **Follow-up** tab in Settings aggregates all saved customer memories with stage filters, 3+ day stale reminders, search, and pagination.
+  - Real-time customer local time badge (with business hours / night indicator) powered purely locally via IANA timezones.
+- **📦 One-Click Backup & Migration**
+  - Export and smart-merge customer memories, local CRM records, glossaries, and language preferences as JSON (API keys & tokens are strictly excluded).
 - **Native-Feeling WhatsApp Web UX**
   - Inline translation for incoming & outgoing messages (manual or viewport auto-translate).
   - Composer draft bar with manual / live-on-pause translation and one-click **Use Translation** overwrite.

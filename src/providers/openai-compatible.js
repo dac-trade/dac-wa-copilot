@@ -11,7 +11,8 @@
     keyUrl = "",
     allowLocalHttp = false,
     keyOptional = false,
-    expandAdvanced = false
+    expandAdvanced = false,
+    supportsAudioTranscribe = false
   }) {
     return {
       id,
@@ -24,6 +25,7 @@
       requiresModel: true,
       allowLocalHttp,
       expandAdvanced,
+      supportsAudioTranscribe,
       isKeyOptional(config) {
         if (keyOptional) return true;
         const url = String(config?.baseUrl || defaultBaseUrl || "").trim();
@@ -85,6 +87,54 @@
           : String(content || "").trim();
         if (!result) throw new Error("Model returned an empty translation.");
         return { text: result };
+      },
+      async transcribeAudio(req, config, apiKey, fetchImpl = fetch) {
+        const base = String(config?.baseUrl || defaultBaseUrl || "").trim().replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
+        if (!base) throw new Error("Please enter an API Base URL in Settings.");
+        const url = WAT.utils.validateEndpointUrl(`${base}/audio/transcriptions`, { allowLocalHttp });
+        if (!apiKey && !this.isKeyOptional(config)) {
+          throw new Error(`Please enter your ${shortName || name} API Key in Settings.`);
+        }
+
+        const binary = atob(req.audioBase64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        const mime = req.mimeType || "audio/ogg";
+        const ext = mime.includes("mp4") || mime.includes("m4a") ? "m4a" : mime.includes("mpeg") || mime.includes("mp3") ? "mp3" : mime.includes("webm") ? "webm" : "ogg";
+        const formData = new FormData();
+        formData.append("file", new Blob([bytes], { type: mime }), `voice.${ext}`);
+        formData.append("model", "whisper-1");
+
+        const headers = {};
+        if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+
+        let response;
+        try {
+          response = await fetchImpl(url.href, {
+            method: "POST",
+            credentials: "omit",
+            redirect: "error",
+            signal: req.signal,
+            headers,
+            body: formData
+          });
+        } catch (error) {
+          throw new Error(
+            error.name === "TimeoutError"
+              ? "Voice transcription timed out. Please retry."
+              : `Unable to reach ${url.origin}. Please check network and host permissions.`
+          );
+        }
+
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(
+            WAT.providers.formatHttpError(shortName || name, response.status, data.error?.code, data.error?.message)
+          );
+        }
+        const transcript = String(data.text || "").trim();
+        if (!transcript) throw new Error("Empty audio transcription returned.");
+        return { transcript };
       }
     };
   }
@@ -114,7 +164,8 @@
         { id: "gpt-6.1-terra", label: "GPT-6.1 Terra" },
         { id: "gpt-6.2-astra", label: "GPT-6.2 Astra (Flagship)" }
       ],
-      keyUrl: "https://platform.openai.com/api-keys"
+      keyUrl: "https://platform.openai.com/api-keys",
+      supportsAudioTranscribe: true
     },
     {
       id: "qwen",
@@ -179,7 +230,8 @@
       defaultModel: "",
       models: [],
       allowLocalHttp: true,
-      expandAdvanced: true
+      expandAdvanced: true,
+      supportsAudioTranscribe: true
     }
   ];
 

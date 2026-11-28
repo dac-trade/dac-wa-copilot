@@ -56,7 +56,10 @@
         </header>
         <div class="meta-row">
           <span class="chat-name" id="chatName"></span>
-          <span class="badge" id="stageBadge"></span>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <span class="badge" id="localTimeBadge"></span>
+            <span class="badge" id="stageBadge"></span>
+          </div>
         </div>
         <div id="emptyState" class="empty" hidden>${t("memoryEmptyHint")}</div>
         <div id="cards" class="cards" hidden></div>
@@ -86,6 +89,7 @@
     const cardsEl = q("#cards");
     const emptyEl = q("#emptyState");
     const stageBadge = q("#stageBadge");
+    const localTimeBadge = q("#localTimeBadge");
     const updatedEl = q("#updatedAt");
     const notesEl = q("#notes");
     const statusEl = q("#status");
@@ -138,6 +142,11 @@
       );
 
       stageBadge.textContent = memory?.stage || "";
+      const tzInfo = WAT.timezone?.getLocalTimeInfo({
+        country: memory?.contact?.country || "",
+        phone: chat.title || ""
+      });
+      localTimeBadge.textContent = tzInfo ? `🕒 ${tzInfo.label} ${tzInfo.time} · ${tzInfo.statusLabel}` : "";
       emptyEl.hidden = hasAiData;
       cardsEl.hidden = !hasAiData;
 
@@ -185,7 +194,10 @@
       const stored = await chrome.storage.local.get("chatMemories");
       const map = { ...(stored.chatMemories || {}) };
       if (nextMem) {
-        map[chat.chatKey] = nextMem;
+        map[chat.chatKey] = {
+          ...nextMem,
+          chatTitle: chat.title || nextMem.chatTitle || chat.chatKey
+        };
         // Cap stored chat memories to 300 most recent entries
         const keys = Object.keys(map);
         if (keys.length > 300) delete map[keys[0]];
@@ -193,7 +205,7 @@
         delete map[chat.chatKey];
       }
       await chrome.storage.local.set({ chatMemories: map });
-      memory = nextMem;
+      memory = nextMem ? map[chat.chatKey] : null;
     }
 
     saveNotesBtn.onclick = async event => {

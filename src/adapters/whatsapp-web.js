@@ -244,6 +244,78 @@
     return extractPlainText(target) === text;
   }
 
+  function voiceAnchorOf(row) {
+    if (!row || row.closest(SELECTORS.sidePanel)) return null;
+    const marker = row.querySelector(
+      'audio, [data-testid="ptt-player"], [data-testid="audio-player"], [data-testid="audio-play"], [data-icon="audio-play"], [data-icon="audio-pause"], button[aria-label*="voice" i], button[aria-label*="audio" i], button[aria-label*="语音"]'
+    );
+    if (!marker || marker.closest(SELECTORS.messageExcluded)) return null;
+    return marker.closest('[data-testid="ptt-player"], [data-testid="audio-player"], [data-testid="msg-container"]') || marker.parentElement;
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = String(reader.result || "");
+        const idx = result.indexOf(",");
+        resolve(idx >= 0 ? result.slice(idx + 1) : result);
+      };
+      reader.onerror = () => reject(new Error("Failed to read audio stream."));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function captureVoiceAudio(row) {
+    const findAudio = () => {
+      const local = row.querySelector("audio[src]");
+      if (local?.src) return local;
+      // WhatsApp sometimes mounts a single shared <audio> element outside the row while playing
+      const playing = [...document.querySelectorAll("audio[src]")].find(a => a.src && !a.paused);
+      return playing || null;
+    };
+
+    let audio = findAudio();
+    let clickedPlay = false;
+    if (!audio) {
+      const playBtn =
+        row.querySelector('[data-testid="audio-play"], button[aria-label*="Play" i], button[aria-label*="播放"]') ||
+        row.querySelector('[data-icon="audio-play"]')?.closest("button");
+      if (playBtn) {
+        playBtn.click();
+        clickedPlay = true;
+        for (let i = 0; i < 15; i++) {
+          await new Promise(r => setTimeout(r, 120));
+          audio = findAudio();
+          if (audio?.src) break;
+        }
+      }
+    }
+
+    if (!audio?.src) {
+      throw new Error("未能捕获语音音频流。请先手动点一下播放键加载该语音，再点「转文字并翻译」。");
+    }
+
+    const src = audio.src;
+    if (clickedPlay) {
+      try {
+        audio.pause();
+      } catch {}
+    }
+
+    const res = await fetch(src);
+    if (!res.ok) throw new Error("Unable to read voice audio blob.");
+    const blob = await res.blob();
+    if (blob.size > 12 * 1024 * 1024) {
+      throw new Error("Voice message is larger than 12 MB.");
+    }
+    const audioBase64 = await blobToBase64(blob);
+    return {
+      audioBase64,
+      mimeType: blob.type || "audio/ogg"
+    };
+  }
+
   WAT.wa = {
     OWN_ATTR,
     SELECTORS,
@@ -257,7 +329,9 @@
     getActiveChatInfo,
     getSelectedMessageText,
     getRecentMessages,
-    replaceEditorText
+    replaceEditorText,
+    voiceAnchorOf,
+    captureVoiceAudio
   };
 
   if (typeof module !== "undefined" && module.exports) {
