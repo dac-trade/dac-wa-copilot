@@ -328,4 +328,70 @@ button:disabled {
 .status:empty {
   display: none;
 }
+
+/* Footer & Update Entry */
+.app-footer {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.version-pill {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+.footer-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.footer-links a,
+.link-btn {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.footer-links a:hover,
+.link-btn:hover:not(:disabled) {
+  color: var(--primary);
+  text-decoration: underline;
+  background: transparent;
+}
+.update-banner {
+  margin-bottom: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary);
+}
+.update-banner a {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+  line-height: 1.45;
+}
+.update-banner a:hover {
+  text-decoration: underline;
+}
+#updateStatus:empty {
+  display: none;
+}
 [hidden] { display: none !important; }

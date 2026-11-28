@@ -41,6 +41,12 @@
 4. 点击浏览器工具栏扩展图标打开设置页，选择 AI 平台与模型，填入 API Key，点 **测试翻译** 验证连通性。
 5. 刷新 `https://web.whatsapp.com` 即可开始使用。
 
+### 如何无损更新版本（保留 Key 与客户记忆）
+
+1. 在插件设置页底部点击 **「检查更新」** 或前往 [Releases 页面](https://github.com/dac-trade/dac-wa-copilot/releases/latest) 下载最新 zip；
+2. **直接解压覆盖原来的同一个文件夹**（请勿在扩展管理页点「移除」，否则会重置扩展 ID 并清空本地数据）；
+3. 打开 `chrome://extensions` 点击扩展卡片上的 **重新加载（🔄）**，刷新 WhatsApp 网页即可。
+
 ## 目录结构
 
 ```text

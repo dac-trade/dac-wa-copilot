@@ -186,13 +186,30 @@
     return { email, company, country };
   }
 
+  function compareVersions(a, b) {
+    const parse = v =>
+      String(v || "")
+        .replace(/^v/i, "")
+        .split(".")
+        .map(n => parseInt(n, 10) || 0);
+    const pa = parse(a);
+    const pb = parse(b);
+    const len = Math.max(pa.length, pb.length);
+    for (let i = 0; i < len; i++) {
+      const diff = (pa[i] || 0) - (pb[i] || 0);
+      if (diff !== 0) return diff > 0 ? 1 : -1;
+    }
+    return 0;
+  }
+
   WAT.utils = {
     isLocalHost,
     validateEndpointUrl,
     normalizePhone,
     countryFromPhone,
     COUNTRY_CALLING_CODES,
-    extractInquiryFields
+    extractInquiryFields,
+    compareVersions
   };
 
   if (typeof module !== "undefined" && module.exports) {

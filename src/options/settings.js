@@ -391,6 +391,43 @@
     }
   };
 
+  // Version & GitHub Update Check
+  const REPO_RELEASES_API = "https://api.github.com/repos/dac-trade/dac-wa-copilot/releases/latest";
+  const REPO_RELEASES_PAGE = "https://github.com/dac-trade/dac-wa-copilot/releases/latest";
+  const currentVersion = chrome.runtime?.getManifest?.().version || "2.0.2";
+  $("versionLabel").textContent = "v" + currentVersion;
+
+  $("checkUpdateBtn").onclick = async () => {
+    const btn = $("checkUpdateBtn");
+    btn.disabled = true;
+    $("updateBanner").hidden = true;
+    $("updateStatus").textContent = t("updateChecking");
+    try {
+      const res = await fetch(REPO_RELEASES_API, {
+        credentials: "omit",
+        headers: { Accept: "application/vnd.github+json" },
+        signal: AbortSignal.timeout(10000)
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      const latestTag = String(data.tag_name || "").trim();
+      if (!latestTag) throw new Error("Missing tag");
+      if (WAT.utils.compareVersions(latestTag, currentVersion) > 0) {
+        $("updateStatus").textContent = "";
+        const link = $("updateBannerLink");
+        link.href = data.html_url || REPO_RELEASES_PAGE;
+        link.textContent = t("updateAvailable", latestTag);
+        $("updateBanner").hidden = false;
+      } else {
+        $("updateStatus").textContent = t("updateUpToDate", "v" + currentVersion);
+      }
+    } catch {
+      $("updateStatus").textContent = t("updateCheckFailed");
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
   init().catch(() => {
     $("translationStatus").textContent = t("statusLoadError");
   });

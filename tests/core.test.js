@@ -53,6 +53,13 @@ Contact: buyer@acme.de`;
   assert.equal(zh.email, "sales@xinghai.sg");
 });
 
+test("compareVersions handles semver strings with or without v prefix", () => {
+  assert.equal(utils.compareVersions("v2.0.2", "2.0.1"), 1);
+  assert.equal(utils.compareVersions("2.0.1", "v2.0.1"), 0);
+  assert.equal(utils.compareVersions("2.0.1", "2.1.0"), -1);
+  assert.equal(utils.compareVersions("v2.10.0", "v2.2.9"), 1);
+});
+
 test("resolveChatLanguages uses per-chat override when enabled", () => {
   const merged = prefs.mergePreferences({
     readLanguage: "zh",

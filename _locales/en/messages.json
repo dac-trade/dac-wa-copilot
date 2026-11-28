@@ -385,5 +385,26 @@
   },
   "errInvalidPhone": {
     "message": "Please enter a valid WhatsApp number with country code, e.g. +1 202 555 0123."
+  },
+  "updateCheckBtn": {
+    "message": "Check Updates"
+  },
+  "updateChecking": {
+    "message": "Checking GitHub for updates…"
+  },
+  "updateUpToDate": {
+    "message": "You are up to date ($1)"
+  },
+  "updateAvailable": {
+    "message": "New version $1 available! Download from GitHub (overwrite folder & reload to keep data) ↗"
+  },
+  "updateCheckFailed": {
+    "message": "Could not reach GitHub. Open Releases manually to check."
+  },
+  "updateGithubLink": {
+    "message": "GitHub ↗"
+  },
+  "updateReleasesLink": {
+    "message": "Releases ↗"
   }
 }
