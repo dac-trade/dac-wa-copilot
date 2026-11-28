@@ -1,11 +1,10 @@
 {
   "name": "dac-wa-copilot",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "DaC WA Copilot (大C外贸助手) — Open-source WhatsApp Web inline translator & pluggable customer CRM Chrome/Edge extension.",
   "license": "MIT",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "icons": "node scripts/generate-icons.mjs",
     "pack": "node scripts/pack.mjs"
   },
   "engines": {
