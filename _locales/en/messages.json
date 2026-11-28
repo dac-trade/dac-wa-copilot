@@ -433,5 +433,11 @@
   },
   "updateReleasesLink": {
     "message": "Releases ↗"
+  },
+  "securityCardTitle": {
+    "message": "🔒 Privacy & Data Safety"
+  },
+  "securityCardBody": {
+    "message": "100% open-source & local-first with zero telemetry and zero relay servers. Customer records, chat memories, and API keys stay locally in your browser and are never sent to the developer—requests go directly to your configured endpoints only."
   }
 }

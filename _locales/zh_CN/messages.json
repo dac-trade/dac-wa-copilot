@@ -433,5 +433,11 @@
   },
   "updateReleasesLink": {
     "message": "历史版本 / 下载 ↗"
+  },
+  "securityCardTitle": {
+    "message": "🔒 数据安全与隐私承诺"
+  },
+  "securityCardBody": {
+    "message": "100% 开源纯本地运行，无中转服务器、无埋点统计。你的客户资料、报价记忆和 API Key 全部存在本机浏览器中，绝不会偷偷上传给作者或任何无关第三方；请求仅由浏览器直连你自己配置的 AI / CRM 接口。"
   }
 }
