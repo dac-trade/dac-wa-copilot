@@ -17,11 +17,16 @@
       .action{background:var(--wat-primary);color:#ffffff;border-color:transparent;box-shadow:0 1px 3px rgba(0,128,105,0.22)}
       .action:hover:not(:disabled){background:var(--wat-primary-hover);color:#ffffff;border-color:transparent}
       #memory.has-memory{border-color:var(--wat-accent);background:var(--wat-chip-bg);color:var(--wat-chip-fg)}
+      .brand-badge{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:3px 8px 3px 5px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--wat-muted);font-size:11.5px;font-weight:600;letter-spacing:0.01em}
+      .brand-badge:hover{background:var(--wat-surface);border-color:var(--wat-border);color:var(--wat-fg)}
+      .brand-badge svg{width:17px;height:17px;flex-shrink:0;border-radius:4px;display:block}
       button:disabled{opacity:.48;cursor:default}
       :host([data-placement="below"]) .preview{order:-1}
       .preview{border-top:1px solid var(--wat-border);background:var(--wat-surface);padding:8px 12px;gap:10px}
       .preview[hidden],[hidden]{display:none!important}
       output{flex:1;min-width:10em;max-height:16vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font-size:13.5px;line-height:1.5;color:var(--wat-fg);padding-inline-start:8px;border-inline-start:2.5px solid var(--wat-accent)}`;
+
+    const BRAND_SVG = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0d1118"/><path d="M20.2 8.5H12.8L7.5 13.8V18.2L12.8 23.5H20.8L24.5 19.8V18.2H21.4L19.1 20.5H14.1L10.5 16.9V15.1L14.1 11.5H18.4L20.2 8.5Z" fill="#ffffff"/><path d="M19.8 11.5L22.3 8.5H25V13.8L22.2 16.6V11.5H19.8Z" fill="#f15a24"/></svg>`;
 
     const markup = `<div class="bar">
       <div class="group"><label>${t("barRead")}<select id="readLanguage" aria-label="${t("readLangLabel")}"></select></label>
@@ -32,7 +37,7 @@
       <label>${t("barPosition")}<select id="draftPosition"><option value="above">${t("posAbove")}</option><option value="below">${t("posBelow")}</option></select></label>
       <button type="button" id="memory">${t("barMemory")}</button>
       <button type="button" id="customer">${t("barCustomer")}</button>
-      <button type="button" id="more">${t("barMore")}</button>
+      <button type="button" id="brand" class="brand-badge" title="${t("panelSettings")}">${BRAND_SVG}<span>DaC WA Copilot</span></button>
       </div><div class="preview" hidden><output aria-live="polite" dir="auto"></output>
       <button type="button" class="action" id="apply" hidden>${t("barUseTranslation")}</button></div>`;
 
@@ -339,8 +344,13 @@
       if (event.isTrusted) WAT.openCustomerForm(ui, selectedInquiry, prefs);
       selectedInquiry = "";
     };
-    q("#more").onpointerdown = captureSelection;
-    q("#more").onclick = openPanel;
+    q("#brand").onclick = event => {
+      if (!event.isTrusted) return;
+      chrome.runtime.sendMessage({ kind: "settings" }).catch(() => {
+        error = t("errDisconnected");
+        render();
+      });
+    };
 
     document.addEventListener(
       "input",
