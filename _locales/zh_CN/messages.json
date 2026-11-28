@@ -203,6 +203,15 @@
   "crmOpenFullPage": {
     "message": "大屏查看 ↗"
   },
+  "crmPrevPage": {
+    "message": "上一页"
+  },
+  "crmNextPage": {
+    "message": "下一页"
+  },
+  "crmPageInfo": {
+    "message": "第 $1 / $2 页 · 共 $3 条"
+  },
   "btnTranslate": {
     "message": "翻译"
   },

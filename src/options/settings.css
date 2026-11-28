@@ -508,6 +508,33 @@ button:disabled {
 .crm-del-btn:hover {
   background: var(--danger-bg);
 }
+.crm-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.crm-pagination .hint { margin: 0; }
+.crm-page-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.crm-page-controls select {
+  width: auto;
+  padding: 4px 7px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.crm-page-controls button {
+  padding: 4px 10px;
+  font-size: 12px;
+  border-radius: 7px;
+}
 @media (min-width: 720px) {
   main { max-width: 680px; padding: 28px 24px 40px; }
   .crm-list { max-height: 58vh; }

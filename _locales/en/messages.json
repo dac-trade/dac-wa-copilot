@@ -203,6 +203,15 @@
   "crmOpenFullPage": {
     "message": "Full View ↗"
   },
+  "crmPrevPage": {
+    "message": "Prev"
+  },
+  "crmNextPage": {
+    "message": "Next"
+  },
+  "crmPageInfo": {
+    "message": "Page $1 / $2 · $3 total"
+  },
   "btnTranslate": {
     "message": "Translate"
   },

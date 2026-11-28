@@ -106,13 +106,17 @@
   }
 
   let localRecordsCache = [];
+  let crmPage = 1;
+  let crmPageSize = 10;
 
   function renderLocalCrmList() {
     const listEl = $("crmLocalList");
+    const paginationEl = $("crmPagination");
     const query = $("crmSearchInput").value.trim().toLowerCase();
     listEl.textContent = "";
 
     if (!localRecordsCache.length) {
+      paginationEl.hidden = true;
       const empty = document.createElement("div");
       empty.className = "crm-empty";
       empty.textContent = t("crmLocalEmpty");
@@ -129,6 +133,7 @@
       });
 
     if (!filtered.length) {
+      paginationEl.hidden = true;
       const empty = document.createElement("div");
       empty.className = "crm-empty";
       empty.textContent = t("crmSearchEmpty");
@@ -136,7 +141,18 @@
       return;
     }
 
-    for (const r of filtered) {
+    const totalPages = Math.max(1, Math.ceil(filtered.length / crmPageSize));
+    if (crmPage > totalPages) crmPage = totalPages;
+    if (crmPage < 1) crmPage = 1;
+    const start = (crmPage - 1) * crmPageSize;
+    const pageItems = filtered.slice(start, start + crmPageSize);
+
+    paginationEl.hidden = filtered.length <= 10 && totalPages === 1;
+    $("crmPageInfo").textContent = t("crmPageInfo", [String(crmPage), String(totalPages), String(filtered.length)]);
+    $("crmPrevBtn").disabled = crmPage <= 1;
+    $("crmNextBtn").disabled = crmPage >= totalPages;
+
+    for (const r of pageItems) {
       const card = document.createElement("div");
       card.className = "crm-item";
 
@@ -472,7 +488,31 @@
     downloadFile(`whatsapp-customers-${new Date().toISOString().slice(0, 10)}.json`, localAdapter.toJson(records), "application/json;charset=utf-8");
   };
 
-  $("crmSearchInput").oninput = renderLocalCrmList;
+  $("crmSearchInput").oninput = () => {
+    crmPage = 1;
+    renderLocalCrmList();
+  };
+
+  $("crmPageSize").onchange = () => {
+    crmPageSize = parseInt($("crmPageSize").value, 10) || 10;
+    crmPage = 1;
+    renderLocalCrmList();
+    $("crmLocalList").scrollTop = 0;
+  };
+
+  $("crmPrevBtn").onclick = () => {
+    if (crmPage > 1) {
+      crmPage--;
+      renderLocalCrmList();
+      $("crmLocalList").scrollTop = 0;
+    }
+  };
+
+  $("crmNextBtn").onclick = () => {
+    crmPage++;
+    renderLocalCrmList();
+    $("crmLocalList").scrollTop = 0;
+  };
 
   $("openFullCrmBtn").onclick = () => {
     window.open(chrome.runtime.getURL("src/options/settings.html#crm"), "_blank");

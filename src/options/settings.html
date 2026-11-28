@@ -107,6 +107,18 @@
               <div id="crmListWrap" class="crm-list-wrap">
                 <input id="crmSearchInput" type="search" autocomplete="off" data-i18n-placeholder="crmSearchPlaceholder">
                 <div id="crmLocalList" class="crm-list"></div>
+                <div id="crmPagination" class="crm-pagination" hidden>
+                  <span id="crmPageInfo" class="hint"></span>
+                  <div class="crm-page-controls">
+                    <select id="crmPageSize" aria-label="Per page">
+                      <option value="10">10 / 页</option>
+                      <option value="20">20 / 页</option>
+                      <option value="50">50 / 页</option>
+                    </select>
+                    <button type="button" id="crmPrevBtn" data-i18n="crmPrevPage">Prev</button>
+                    <button type="button" id="crmNextBtn" data-i18n="crmNextPage">Next</button>
+                  </div>
+                </div>
               </div>
             </div>
 
