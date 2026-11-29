@@ -186,14 +186,21 @@
       if (busy) event.preventDefault();
     };
     dialog.onclose = () => {
-      chrome.storage.onChanged.removeListener(onSettings);
+      try {
+        chrome.storage.onChanged.removeListener(onSettings);
+      } catch {}
       host.remove();
     };
     root.querySelector("#close").onclick = close;
-    root.querySelector("#connect").onclick = () =>
-      chrome.runtime.sendMessage({ kind: "settings" }).catch(() => {
-        status.textContent = t("errDisconnected");
-      });
+    root.querySelector("#connect").onclick = () => {
+      try {
+        chrome.runtime.sendMessage({ kind: "settings" }).catch(() => {
+          setStatus(t("errDisconnected"), "error");
+        });
+      } catch {
+        setStatus(t("errDisconnected"), "error");
+      }
+    };
 
     function showDestination(currentAdapter, endpoint) {
       adapterId = currentAdapter || "local";
@@ -211,14 +218,21 @@
     }
 
     function onSettings(changes, area) {
-      if (area !== "local") return;
+      if (area !== "local" || !chrome.runtime?.id) return;
       if (changes.crmAdapterId || changes.crmConfig) {
-        chrome.storage.local.get(["crmAdapterId", "crmConfig"]).then(data => {
-          showDestination(data.crmAdapterId, data.crmConfig?.endpoint);
-        });
+        try {
+          chrome.storage.local
+            .get(["crmAdapterId", "crmConfig"])
+            .then(data => {
+              showDestination(data.crmAdapterId, data.crmConfig?.endpoint);
+            })
+            .catch(() => {});
+        } catch {}
       }
     }
-    chrome.storage.onChanged.addListener(onSettings);
+    try {
+      chrome.storage.onChanged.addListener(onSettings);
+    } catch {}
     showDestination(prefs.crmAdapterId, prefs.crmConfig?.endpoint);
 
     form.onsubmit = async event => {

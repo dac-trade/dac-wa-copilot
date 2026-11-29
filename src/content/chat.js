@@ -209,10 +209,15 @@
     q("#reply").onclick = () => select("reply");
     q("#read").onclick = () => select("read");
     source.oninput = () => edit(source.value);
-    q("#settings").onclick = () =>
-      chrome.runtime.sendMessage({ kind: "settings" }).catch(() => {
+    q("#settings").onclick = () => {
+      try {
+        chrome.runtime.sendMessage({ kind: "settings" }).catch(() => {
+          out.textContent = t("errDisconnected");
+        });
+      } catch {
         out.textContent = t("errDisconnected");
-      });
+      }
+    };
     q("#run").onclick = async event => {
       if (!event.isTrusted) return;
       const item = state[mode];
@@ -246,19 +251,24 @@
     let updateComposer;
 
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== "local") return;
-      chrome.storage.local.get(null).then(latest => {
-        Object.assign(prefs, WAT.prefs.mergePreferences(latest));
-        updateMessages?.(changes);
-        updateComposer?.(changes);
-        for (const name of ["read", "reply"]) {
-          if (changes.providerId || changes.providerConfigs || changes.customPrompt || changes[name === "read" ? "readLanguage" : "replyLanguage"]) {
-            const item = state[name];
-            Object.assign(item, { seq: item.seq + 1, text: "", error: "", busy: false });
-          }
-        }
-        render();
-      });
+      if (area !== "local" || !chrome.runtime?.id) return;
+      try {
+        chrome.storage.local
+          .get(null)
+          .then(latest => {
+            Object.assign(prefs, WAT.prefs.mergePreferences(latest));
+            updateMessages?.(changes);
+            updateComposer?.(changes);
+            for (const name of ["read", "reply"]) {
+              if (changes.providerId || changes.providerConfigs || changes.customPrompt || changes[name === "read" ? "readLanguage" : "replyLanguage"]) {
+                const item = state[name];
+                Object.assign(item, { seq: item.seq + 1, text: "", error: "", busy: false });
+              }
+            }
+            render();
+          })
+          .catch(() => {});
+      } catch {}
     });
 
     const shared = {

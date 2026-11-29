@@ -357,10 +357,15 @@
     };
     q("#brand").onclick = event => {
       if (!event.isTrusted) return;
-      chrome.runtime.sendMessage({ kind: "settings" }).catch(() => {
+      try {
+        chrome.runtime.sendMessage({ kind: "settings" }).catch(() => {
+          error = t("errDisconnected");
+          render();
+        });
+      } catch {
         error = t("errDisconnected");
         render();
-      });
+      }
     };
 
     document.addEventListener(
