@@ -610,6 +610,8 @@
 
     const staleTotal = followupCache.filter(item => item.days >= 3).length;
     $("followupStats").textContent = t("followupStats", [String(followupCache.length), String(staleTotal)]);
+    if ($("followupTotalNum")) $("followupTotalNum").textContent = String(followupCache.length);
+    if ($("followupStaleNum")) $("followupStaleNum").textContent = String(staleTotal);
 
     if (!followupCache.length) {
       pagEl.hidden = true;

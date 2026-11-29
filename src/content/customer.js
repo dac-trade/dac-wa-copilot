@@ -266,7 +266,7 @@
           destination: adapterId === "webhook" ? destination : "",
           customer,
           chatKey: chat.group ? "" : chat.chatKey || "",
-          existingCustomerId: adapterId === "local" && existingRecord ? existingRecord.customer_id : "",
+          existingCustomerId: existingRecord ? existingRecord.customer_id : "",
           requestId
         });
         if (!reply?.ok) throw new Error(reply?.error || "Request failed.");

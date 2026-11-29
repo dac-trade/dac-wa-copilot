@@ -102,7 +102,7 @@ async function handleCreateCustomer(msg) {
   const endpoint = String(prefs.crmConfig?.endpoint || "").trim();
   const token = crmAuth && crmAuth.endpoint === endpoint ? crmAuth.token : "";
 
-  return adapter.saveCustomer({
+  const result = await adapter.saveCustomer({
     customer,
     config: prefs.crmConfig,
     token,
@@ -110,6 +110,21 @@ async function handleCreateCustomer(msg) {
     destination: msg.destination,
     checkPermission: originPattern => chrome.permissions.contains({ origins: [originPattern] })
   });
+
+  // Sync latest profile into local cache so reopening modal & local time pill stay up to date
+  try {
+    const localAdapter = WAT.crm.get("local");
+    if (localAdapter) {
+      await localAdapter.saveCustomer({
+        customer,
+        chatKey: typeof msg.chatKey === "string" ? msg.chatKey : "",
+        existingCustomerId: typeof msg.existingCustomerId === "string" ? msg.existingCustomerId : "",
+        storage: chrome.storage.local
+      });
+    }
+  } catch {}
+
+  return result;
 }
 
 async function handleSummarizeChat(msg) {

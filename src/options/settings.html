@@ -9,11 +9,12 @@
 <body>
   <main>
     <header class="brand">
-      <img class="symbol-img" src="../../icons/icon128.png" width="42" height="42" alt="DaC WA Copilot">
-      <div>
+      <img class="symbol-img" src="../../icons/icon128.png" width="38" height="38" alt="DaC WA Copilot">
+      <div class="brand-text">
         <h1 data-i18n="settingsTitle">DaC WA Copilot</h1>
         <small data-i18n="settingsSubtitle">WhatsApp Web · Open Source</small>
       </div>
+      <span id="versionLabel" class="version-pill">v2.2.0</span>
     </header>
 
     <nav class="tabs" role="tablist">
@@ -80,7 +81,7 @@
           </select>
         </div>
 
-        <div class="actions">
+        <div class="actions sticky-actions">
           <button type="submit" class="primary" data-i18n="saveSettings">Save Settings</button>
           <button type="button" id="testBtn" data-i18n="testConnection">Test Translation</button>
           <button type="button" id="clearKeyBtn" hidden data-i18n="clearKey">Clear Key</button>
@@ -91,6 +92,17 @@
 
     <!-- Follow-up Board Tab -->
     <section id="panel-followup" class="tab-panel" hidden>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-num" id="followupTotalNum">0</span>
+          <span class="kpi-label" data-i18n="tabFollowup">Follow-up</span>
+        </div>
+        <div class="kpi-card kpi-accent">
+          <span class="kpi-num" id="followupStaleNum">0</span>
+          <span class="kpi-label" data-i18n="followupStaleOnlyLabel">3+ days stale</span>
+        </div>
+      </div>
+
       <div class="card">
         <div class="local-head" style="margin-top:0">
           <p id="followupStats" class="hint"></p>
@@ -138,7 +150,7 @@
                 <p id="crmLocalStats" class="hint"></p>
                 <button type="button" id="openFullCrmBtn" class="link-btn" data-i18n="crmOpenFullPage">Full View ↗</button>
               </div>
-              <div class="actions" style="margin-top:8px">
+              <div class="actions actions-grid-3" style="margin-top:10px">
                 <button type="button" id="exportCsvBtn" data-i18n="crmExportCsv">Export CSV</button>
                 <button type="button" id="exportJsonBtn" data-i18n="crmExportJson">Export JSON</button>
                 <button type="button" id="clearLocalBtn" class="danger" data-i18n="crmClearLocal">Clear Local Records</button>
@@ -227,7 +239,7 @@
         <div class="card">
           <label data-i18n="backupTitle" style="margin-top:0">Backup &amp; Migration</label>
           <p class="hint" data-i18n="backupHint" style="margin-top:2px">Export or merge-import your customer memories, local CRM records, custom prompt, and per-chat languages. API keys and tokens are never exported.</p>
-          <div class="actions" style="margin-top:10px">
+          <div class="actions actions-grid-2" style="margin-top:10px">
             <button type="button" id="exportBackupBtn" data-i18n="backupExportBtn">Export Backup (JSON)</button>
             <button type="button" id="importBackupBtn" data-i18n="backupImportBtn">Import &amp; Merge Backup</button>
             <input id="importBackupFile" type="file" accept=".json,application/json" hidden>
@@ -247,9 +259,8 @@
         <a id="updateBannerLink" href="https://github.com/dac-trade/dac-wa-copilot/releases/latest" target="_blank" rel="noreferrer"></a>
       </div>
       <div class="footer-row">
-        <span id="versionLabel" class="version-pill">v2.0.2</span>
+        <button type="button" id="checkUpdateBtn" class="link-btn" data-i18n="updateCheckBtn">Check Updates</button>
         <div class="footer-links">
-          <button type="button" id="checkUpdateBtn" class="link-btn" data-i18n="updateCheckBtn">Check Updates</button>
           <a href="https://github.com/dac-trade/dac-wa-copilot/releases/latest" target="_blank" rel="noreferrer" data-i18n="updateReleasesLink">Releases ↗</a>
           <a href="https://github.com/dac-trade/dac-wa-copilot" target="_blank" rel="noreferrer" data-i18n="updateGithubLink">GitHub ↗</a>
         </div>
