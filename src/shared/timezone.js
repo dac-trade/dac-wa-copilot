@@ -106,10 +106,18 @@
     const entry = resolveTimezone({ country, phone });
     if (!entry) return null;
 
-    const useZh = typeof locale === "string"
-      ? locale.toLowerCase().startsWith("zh")
-      : (typeof chrome !== "undefined" && chrome.i18n?.getUILanguage?.().toLowerCase().startsWith("zh")) ||
-        (typeof navigator !== "undefined" && navigator.language?.toLowerCase().startsWith("zh"));
+    let uiLang = "";
+    if (typeof locale === "string") {
+      uiLang = locale;
+    } else {
+      try {
+        uiLang = (typeof chrome !== "undefined" && chrome.i18n?.getUILanguage?.()) || "";
+      } catch {}
+      if (!uiLang && typeof navigator !== "undefined") {
+        uiLang = navigator.language || "";
+      }
+    }
+    const useZh = uiLang.toLowerCase().startsWith("zh");
 
     let timeText = "";
     let hour = 12;

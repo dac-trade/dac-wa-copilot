@@ -155,7 +155,13 @@
       updateLocalTimePill();
     }
 
-    setInterval(updateLocalTimePill, 60000);
+    const localTimeTimer = setInterval(() => {
+      if (typeof chrome !== "undefined" && !chrome.runtime?.id) {
+        clearInterval(localTimeTimer);
+        return;
+      }
+      updateLocalTimePill();
+    }, 60000);
 
     function render() {
       const busy = queued || running === revision;
