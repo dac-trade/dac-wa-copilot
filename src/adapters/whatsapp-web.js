@@ -19,11 +19,37 @@
       '#main footer, [data-testid="conversation-panel-wrapper"] footer, [data-testid="conversation-compose-box-container"]'
   };
 
+  function parseRgbLuminance(color) {
+    const m = String(color || "").match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?\s*\)/i);
+    if (!m) return null;
+    const alpha = m[4] !== undefined ? parseFloat(m[4]) : 1;
+    if (alpha === 0) return null;
+    const r = Number(m[1]);
+    const g = Number(m[2]);
+    const b = Number(m[3]);
+    return 0.299 * r + 0.587 * g + 0.114 * b;
+  }
+
   function isDarkMode() {
     if (typeof document === "undefined") return false;
-    if (document.body?.classList.contains("dark")) return true;
-    if (document.documentElement?.classList.contains("dark")) return true;
-    return typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+    if (document.body?.classList.contains("dark") || document.documentElement?.classList.contains("dark")) {
+      return true;
+    }
+    if (typeof getComputedStyle === "function") {
+      const candidates = [
+        document.querySelector("#main header"),
+        document.querySelector("#main footer"),
+        document.querySelector("#app"),
+        document.body,
+        document.documentElement
+      ];
+      for (const el of candidates) {
+        if (!el) continue;
+        const lum = parseRgbLuminance(getComputedStyle(el).backgroundColor);
+        if (lum !== null) return lum < 128;
+      }
+    }
+    return Boolean(typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
   }
 
   function extractPlainText(el) {
@@ -114,7 +140,9 @@
       footer?.querySelector('[contenteditable="true"]') ||
       null;
     const main = footer?.closest(SELECTORS.mainPanel);
-    const titleEl = main?.querySelector('header [data-testid="conversation-info-header-chat-title"], header [title]');
+    const titleEl =
+      main?.querySelector('header [data-testid="conversation-info-header-chat-title"], header [data-testid="conversation-header-title"]') ||
+      main?.querySelector("header span[title][dir], header span[title]");
     const title = (titleEl?.getAttribute("title") || titleEl?.textContent || "").trim();
     const message = main?.querySelector('[data-id^="false_"], [data-id^="true_"]');
     const jid =
@@ -266,54 +294,117 @@
     });
   }
 
+  function queryCapturedAudio({ minTs = 0, pause = false } = {}) {
+    return new Promise(resolve => {
+      const requestId = "wat-aud-" + Math.random().toString(36).slice(2) + "-" + Date.now();
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        window.removeEventListener("message", onMessage);
+        resolve(null);
+      }, 1500);
+
+      function onMessage(event) {
+        if (event.source !== window || !event.data) return;
+        if (event.data.type !== "WAT_CAPTURED_AUDIO_RESULT" || event.data.requestId !== requestId) return;
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        window.removeEventListener("message", onMessage);
+        resolve(event.data);
+      }
+
+      window.addEventListener("message", onMessage);
+      window.postMessage({ type: "WAT_GET_CAPTURED_AUDIO", requestId, minTs, pause }, "*");
+    });
+  }
+
   async function captureVoiceAudio(row) {
-    const findAudio = () => {
-      const local = row.querySelector("audio[src]");
-      if (local?.src) return local;
-      // WhatsApp sometimes mounts a single shared <audio> element outside the row while playing
-      const playing = [...document.querySelectorAll("audio[src]")].find(a => a.src && !a.paused);
-      return playing || null;
+    const getAudioSrc = el => (el ? el.currentSrc || el.src || el.querySelector("source[src]")?.src || "" : "");
+
+    const findLocalAudio = () => {
+      const local = row.querySelector("audio");
+      const src = getAudioSrc(local);
+      return src ? { el: local, src } : null;
     };
 
-    let audio = findAudio();
+    const findGlobalAudio = () => {
+      const list = [...document.querySelectorAll("audio")];
+      const playing = list.find(a => getAudioSrc(a) && !a.paused);
+      if (playing) return { el: playing, src: getAudioSrc(playing) };
+      const any = list.reverse().find(a => getAudioSrc(a));
+      return any ? { el: any, src: getAudioSrc(any) } : null;
+    };
+
+    const findPlayButton = () =>
+      row.querySelector(
+        '[data-testid="audio-play"], [data-testid="ptt-play"], button[aria-label*="Play" i], button[aria-label*="播放"]'
+      ) ||
+      row.querySelector('[data-icon="audio-play"], [data-icon="ptt-play"], [data-icon="play"]')?.closest("button");
+
+    const isAlreadyPlayingInRow = Boolean(
+      row.querySelector('[data-testid="audio-pause"], [data-icon="audio-pause"], button[aria-label*="Pause" i], button[aria-label*="暂停"]')
+    );
+
+    const readFromDomAudio = async (audioHit, shouldPause) => {
+      if (shouldPause) {
+        try {
+          audioHit.el.pause();
+        } catch {}
+      }
+      const res = await fetch(audioHit.src);
+      if (!res.ok) throw new Error("Unable to read voice audio blob.");
+      const blob = await res.blob();
+      if (blob.size > 12 * 1024 * 1024) {
+        throw new Error("Voice message is larger than 12 MB.");
+      }
+      const audioBase64 = await blobToBase64(blob);
+      return { audioBase64, mimeType: blob.type || "audio/ogg" };
+    };
+
+    // 1. Direct <audio> inside this message row
+    const localAudio = findLocalAudio();
+    if (localAudio) {
+      return readFromDomAudio(localAudio, false);
+    }
+
+    // 2. If this row isn't currently playing, click its play button to trigger decryption & capture
     let clickedPlay = false;
-    if (!audio) {
-      const playBtn =
-        row.querySelector('[data-testid="audio-play"], button[aria-label*="Play" i], button[aria-label*="播放"]') ||
-        row.querySelector('[data-icon="audio-play"]')?.closest("button");
+    const beforeClick = Date.now() - 50;
+    if (!isAlreadyPlayingInRow) {
+      const playBtn = findPlayButton();
       if (playBtn) {
         playBtn.click();
         clickedPlay = true;
-        for (let i = 0; i < 15; i++) {
-          await new Promise(r => setTimeout(r, 120));
-          audio = findAudio();
-          if (audio?.src) break;
+        for (let i = 0; i < 18; i++) {
+          await new Promise(r => setTimeout(r, 140));
+          const hitLocal = findLocalAudio();
+          if (hitLocal) return readFromDomAudio(hitLocal, true);
+
+          const captured = await queryCapturedAudio({ minTs: beforeClick, pause: true });
+          if (captured?.ok && captured.audioBase64) {
+            return { audioBase64: captured.audioBase64, mimeType: captured.mimeType || "audio/ogg" };
+          }
+          if (captured?.error) throw new Error(captured.error);
         }
       }
     }
 
-    if (!audio?.src) {
-      throw new Error("未能捕获语音音频流。请先手动点一下播放键加载该语音，再点「转文字并翻译」。");
+    // 3. Fallback: check latest audio captured by MAIN-world hook (e.g. already playing or just played)
+    const fallbackCaptured = await queryCapturedAudio({ minTs: 0, pause: clickedPlay });
+    if (fallbackCaptured?.ok && fallbackCaptured.audioBase64) {
+      return { audioBase64: fallbackCaptured.audioBase64, mimeType: fallbackCaptured.mimeType || "audio/ogg" };
+    }
+    if (fallbackCaptured?.error) throw new Error(fallbackCaptured.error);
+
+    // 4. Final fallback: global DOM <audio>
+    const globalAudio = findGlobalAudio();
+    if (globalAudio) {
+      return readFromDomAudio(globalAudio, clickedPlay);
     }
 
-    const src = audio.src;
-    if (clickedPlay) {
-      try {
-        audio.pause();
-      } catch {}
-    }
-
-    const res = await fetch(src);
-    if (!res.ok) throw new Error("Unable to read voice audio blob.");
-    const blob = await res.blob();
-    if (blob.size > 12 * 1024 * 1024) {
-      throw new Error("Voice message is larger than 12 MB.");
-    }
-    const audioBase64 = await blobToBase64(blob);
-    return {
-      audioBase64,
-      mimeType: blob.type || "audio/ogg"
-    };
+    throw new Error("未能捕获语音音频流。请先手动点一下播放键加载该语音，再点「转文字并翻译」。");
   }
 
   WAT.wa = {

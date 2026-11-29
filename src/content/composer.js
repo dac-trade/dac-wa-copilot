@@ -21,9 +21,9 @@
       .time-pill[data-status="working"]{color:var(--wat-chip-fg);border-color:var(--wat-accent)}
       .time-pill[data-status="night"]{color:#dc2626;border-color:rgba(239,68,68,0.45);background:rgba(239,68,68,0.08)}
       :host([data-theme="dark"]) .time-pill[data-status="night"]{color:#fca5a5}
-      .brand-badge{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:3px 8px 3px 5px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--wat-muted);font-size:11.5px;font-weight:600;letter-spacing:0.01em}
+      .brand-badge{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;padding:4px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--wat-muted);flex-shrink:0}
       .brand-badge:hover{background:var(--wat-surface);border-color:var(--wat-border);color:var(--wat-fg)}
-      .brand-badge svg{width:17px;height:17px;flex-shrink:0;border-radius:4px;display:block}
+      .brand-badge svg{width:18px;height:18px;flex-shrink:0;border-radius:4px;display:block}
       button:disabled{opacity:.48;cursor:default}
       :host([data-placement="below"]) .preview{order:-1}
       .preview{border-top:1px solid var(--wat-border);background:var(--wat-surface);padding:8px 12px;gap:10px}
@@ -43,7 +43,7 @@
       <button type="button" id="memory">${t("barMemory")}</button>
       <button type="button" id="customer">${t("barCustomer")}</button>
       <span id="localTime" class="time-pill" hidden></span>
-      <button type="button" id="brand" class="brand-badge" title="${t("panelSettings")}">${BRAND_SVG}<span>DaC WA Copilot</span></button>
+      <button type="button" id="brand" class="brand-badge" title="DaC WA Copilot · ${t("panelSettings")}" aria-label="DaC WA Copilot · ${t("panelSettings")}">${BRAND_SVG}</button>
       </div><div class="preview" hidden><output aria-live="polite" dir="auto"></output>
       <button type="button" class="action" id="apply" hidden>${t("barUseTranslation")}</button></div>`;
 
@@ -96,17 +96,37 @@
       };
     }
 
+    function extractJidPhone(key) {
+      const m = String(key || "").match(/^(\d{7,15})@(?:c\.us|s\.whatsapp\.net)$/i);
+      return m ? `+${m[1]}` : "";
+    }
+
+    function findCrmRecord() {
+      const records = Array.isArray(prefs.crmLocalRecords) ? prefs.crmLocalRecords : [];
+      if (!records.length) return null;
+      const titlePhone = chat ? WAT.utils.normalizePhone(chat) : "";
+      const jidPhone = extractJidPhone(chatKey);
+      return (
+        records.find(r => chatKey && r.chat_key && r.chat_key === chatKey) ||
+        records.find(
+          r =>
+            (jidPhone && r.whatsapp === jidPhone) ||
+            (titlePhone && r.whatsapp === titlePhone) ||
+            (chat && r.name === chat)
+        ) ||
+        null
+      );
+    }
+
     function updateLocalTimePill() {
       if (!WAT.timezone) {
         localTimeEl.hidden = true;
         return;
       }
       const mem = chatKey ? prefs.chatMemories?.[chatKey] : null;
-      const crmMatch = (prefs.crmLocalRecords || []).find(
-        r => (chat && r.name === chat) || (chat && r.whatsapp === WAT.utils.normalizePhone(chat))
-      );
+      const crmMatch = findCrmRecord();
       const country = mem?.contact?.country || crmMatch?.country || "";
-      const phone = crmMatch?.whatsapp || chat || "";
+      const phone = crmMatch?.whatsapp || extractJidPhone(chatKey) || chat || "";
       const info = WAT.timezone.getLocalTimeInfo({ country, phone });
       if (!info) {
         localTimeEl.hidden = true;
@@ -126,6 +146,8 @@
       q("#autoRead").checked = prefs.autoRead;
       q("#autoDraft").checked = prefs.autoDraft;
       customerButton.hidden = !prefs.crmEnabled;
+      const crmMatch = findCrmRecord();
+      customerButton.textContent = crmMatch ? `${t("barCustomer")} ●` : t("barCustomer");
       const mem = chatKey ? prefs.chatMemories?.[chatKey] : null;
       const hasMem = Boolean(mem && (mem.stage || mem.summary || mem.quotes?.length || mem.notes));
       memoryButton.classList.toggle("has-memory", hasMem);

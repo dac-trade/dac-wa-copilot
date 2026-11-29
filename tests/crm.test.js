@@ -44,6 +44,45 @@ test("local CRM saves, deduplicates by whatsapp number, and exports safe CSV", a
   assert.ok(csv.includes('"Acme, Inc."'));
 });
 
+test("local CRM stores chat_key and updates existing customer profile", async () => {
+  const storage = createMemoryStorage();
+  const initial = crm.sanitizeCustomer({
+    name: "David",
+    whatsapp: "+49 30 1234567",
+    company: "Berlin Co",
+    email: "david@berlin.de",
+    country: "Germany",
+    inquiry: "Initial inquiry"
+  });
+
+  const created = await localCrm.saveCustomer({ customer: initial, chatKey: "chat-david-01", storage });
+  assert.equal(created.status, "created");
+
+  const edited = crm.sanitizeCustomer({
+    name: "David Mueller",
+    whatsapp: "+49 30 1234567",
+    company: "Berlin Tech GmbH",
+    email: "david@berlin.de",
+    country: "Germany",
+    inquiry: "Updated quote $15"
+  });
+  const updated = await localCrm.saveCustomer({
+    customer: edited,
+    chatKey: "chat-david-01",
+    existingCustomerId: created.customerId,
+    storage
+  });
+  assert.equal(updated.status, "updated");
+  assert.equal(updated.customerId, created.customerId);
+
+  const { [localCrm.STORAGE_KEY]: records } = await storage.get(localCrm.STORAGE_KEY);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].chat_key, "chat-david-01");
+  assert.equal(records[0].name, "David Mueller");
+  assert.equal(records[0].company, "Berlin Tech GmbH");
+  assert.ok(records[0].updated_at);
+});
+
 test("webhook CRM supports custom payload templates and custom auth headers", async () => {
   const customer = crm.sanitizeCustomer({
     name: "Alex",

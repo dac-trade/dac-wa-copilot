@@ -41,6 +41,16 @@
       "matches": [
         "https://web.whatsapp.com/*"
       ],
+      "js": [
+        "src/content/voice-hook.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://web.whatsapp.com/*"
+      ],
       "css": [
         "src/content/composer.css"
       ],

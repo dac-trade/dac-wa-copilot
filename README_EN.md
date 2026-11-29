@@ -1,13 +1,16 @@
 # DaC WA Copilot (大C外贸助手) · Open-Source WhatsApp Web AI Translator & CRM
 
-[简体中文](./README.md) | [Privacy Policy](./PRIVACY.md) | [Contributing](./CONTRIBUTING.md) | [Download Release](https://github.com/dac-trade/dac-wa-copilot/releases/latest)
+[📖 Illustrated guide · 图文使用教程 (中文)](./docs/GUIDE.md) | [简体中文](./README.md) | [Privacy Policy](./PRIVACY.md) | [Contributing](./CONTRIBUTING.md) | [Download Release](https://github.com/dac-trade/dac-wa-copilot/releases/latest)
 
 A lightweight, zero-dependency, Manifest V3 browser extension for **WhatsApp Web** built for international trade & cross-border teams: inline message translation, live draft reply translation, **AI customer memory (quote & requirement recall)**, and pluggable customer filing.
 
+![Inline message translation above a live English draft preview in WhatsApp Web](./docs/images/03-wa-inline-translate.png)
+
 ## Features
 
-- **10 Built-In AI & Translation Providers (BYOK — Zero Proxy)**
+- **11 Built-In AI & Translation Options (BYOK — Zero Proxy)**
   - Pick your provider and model directly from dropdowns (with custom model & custom Base URL support):
+    - **Doubao (Volcengine Ark / 火山方舟)** (`doubao-seed-2-0-lite-260215` by default, `doubao-seed-2-0-mini-260215`, `doubao-seed-2-0-pro-260215`)
     - **DeepSeek** (`deepseek-flash`, `deepseek-v4-pro`)
     - **OpenAI** (`gpt-6.2-sol`, `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.2-astra`)
     - **Qwen / Alibaba Cloud** (`qwen3.5-flash`, `qwen3.7-plus`, `qwen3.8-max`)

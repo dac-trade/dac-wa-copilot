@@ -1,13 +1,16 @@
 # 大C外贸助手（DaC WA Copilot）· 开源 WhatsApp 网页版 AI 翻译与客户记忆插件
 
-[English](./README_EN.md) | [安全说明](./SECURITY.md) | [隐私声明](./PRIVACY.md) | [贡献指南](./CONTRIBUTING.md) | [下载安装包](https://github.com/dac-trade/dac-wa-copilot/releases/latest)
+[📖 图文使用教程](./docs/GUIDE.md) | [English](./README_EN.md) | [安全说明](./SECURITY.md) | [隐私声明](./PRIVACY.md) | [贡献指南](./CONTRIBUTING.md) | [下载安装包](https://github.com/dac-trade/dac-wa-copilot/releases/latest)
 
 一款专为外贸与跨境团队打造的轻量级、零构建依赖 **Manifest V3** 浏览器扩展：提供 **WhatsApp Web** 消息内联翻译、回复草稿实时翻译、**AI 客户记忆（报价/需求提取）** 以及可选的通用客户建档能力。
 
+![WhatsApp Web 中的消息内联译文与草稿随输随译预览](./docs/images/03-wa-inline-translate.png)
+
 ## 核心特性
 
-- **内置 10 家主流 AI 平台与最新模型（自带 Key，零中转）**
+- **内置 11 个 AI 与翻译平台选项（自带 Key，零中转）**
   - 打开设置页直接下拉选平台与模型，填 Key 即用（同时支持自定义模型 ID 与自定义 Base URL）：
+    - **豆包 Doubao（火山方舟）**（默认 `doubao-seed-2-0-lite-260215`、`doubao-seed-2-0-mini-260215`、`doubao-seed-2-0-pro-260215`）
     - **DeepSeek**（`deepseek-flash`、`deepseek-v4-pro`）
     - **OpenAI**（`gpt-6.2-sol`、`gpt-6-luna`、`gpt-6.1-terra`、`gpt-6.2-astra`）
     - **通义千问 Qwen**（`qwen3.5-flash`、`qwen3.7-plus`、`qwen3.8-max`）

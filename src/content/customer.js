@@ -109,17 +109,56 @@
     }
 
     root.querySelector("#chatName").textContent = chat.title ? t("customerCurrentChat", chat.title) : "";
-    if (chat.group) {
-      setStatus(t("customerGroupNotice"), "info");
-    } else if (chat.title && !WAT.utils.normalizePhone(chat.title)) {
-      fields.name.value = chat.title.slice(0, 120);
-    }
 
-    fields.inquiry.value = (inquiry || "").slice(0, 4000);
+    const jidMatch = String(chat.jid || "").match(/^(\d{7,15})@(?:c\.us|s\.whatsapp\.net)$/i);
+    const jidPhone = jidMatch ? `+${jidMatch[1]}` : "";
+    const titlePhone = chat.title ? WAT.utils.normalizePhone(chat.title) : "";
+    const localRecords = Array.isArray(prefs.crmLocalRecords) ? prefs.crmLocalRecords : [];
+    const existingRecord = chat.group
+      ? null
+      : localRecords.find(r => chat.chatKey && r.chat_key && r.chat_key === chat.chatKey) ||
+        localRecords.find(
+          r =>
+            (jidPhone && r.whatsapp === jidPhone) ||
+            (titlePhone && r.whatsapp === titlePhone) ||
+            (chat.title && r.name === chat.title)
+        ) ||
+        null;
+
     const extracted = WAT.utils.extractInquiryFields(inquiry);
-    fields.email.value = (prefill?.email || extracted.email || "").slice(0, 254);
-    fields.company.value = (prefill?.company || extracted.company || "").slice(0, 200);
-    fields.country.value = (prefill?.country || extracted.country || "").slice(0, 100);
+    if (existingRecord) {
+      fields.name.value = (existingRecord.name || "").slice(0, 120);
+      fields.whatsapp.value = (existingRecord.whatsapp || "").slice(0, 36);
+      fields.company.value = (existingRecord.company || prefill?.company || extracted.company || "").slice(0, 200);
+      fields.country.value = (existingRecord.country || prefill?.country || extracted.country || "").slice(0, 100);
+      fields.email.value = (existingRecord.email || prefill?.email || extracted.email || "").slice(0, 254);
+      const prevInquiry = String(existingRecord.inquiry || "").trim();
+      const extraInquiry = String(inquiry || "").trim();
+      const mergedInquiry =
+        extraInquiry && !prevInquiry.includes(extraInquiry)
+          ? prevInquiry
+            ? `${prevInquiry}\n${extraInquiry}`
+            : extraInquiry
+          : prevInquiry;
+      fields.inquiry.value = mergedInquiry.slice(0, 4000);
+      submit.textContent = t("customerUpdateBtn");
+      setStatus(t("customerLoadedExisting", existingRecord.customer_id), "info");
+    } else {
+      if (chat.group) {
+        setStatus(t("customerGroupNotice"), "info");
+      } else {
+        if (chat.title && !titlePhone) {
+          fields.name.value = chat.title.slice(0, 120);
+        }
+        if (titlePhone || jidPhone) {
+          fields.whatsapp.value = (titlePhone || jidPhone).slice(0, 36);
+        }
+      }
+      fields.inquiry.value = (inquiry || "").slice(0, 4000);
+      fields.email.value = (prefill?.email || extracted.email || "").slice(0, 254);
+      fields.company.value = (prefill?.company || extracted.company || "").slice(0, 200);
+      fields.country.value = (prefill?.country || extracted.country || "").slice(0, 100);
+    }
 
     let countryManuallyEdited = Boolean(fields.country.value);
     let lastAutoCountry = "";
@@ -212,14 +251,19 @@
           kind: "createCustomer",
           destination: adapterId === "webhook" ? destination : "",
           customer,
+          chatKey: chat.group ? "" : chat.chatKey || "",
+          existingCustomerId: adapterId === "local" && existingRecord ? existingRecord.customer_id : "",
           requestId
         });
         if (!reply?.ok) throw new Error(reply?.error || "Request failed.");
         complete = true;
         const isExisting = reply.status === "existing";
-        const msg = isExisting
-          ? t("customerExisting", reply.customerId)
-          : t("customerCreated", reply.customerId);
+        const isUpdated = reply.status === "updated";
+        const msg = isUpdated
+          ? t("customerUpdated", reply.customerId)
+          : isExisting
+            ? t("customerExisting", reply.customerId)
+            : t("customerCreated", reply.customerId);
         setStatus(msg, isExisting ? "info" : "success", true);
         submit.textContent = "✓";
         setTimeout(() => {
@@ -228,7 +272,7 @@
       } catch (error) {
         const msg = error.message || t("errDisconnected");
         setStatus(msg, "error", true);
-        submit.textContent = t("customerSubmitBtn");
+        submit.textContent = existingRecord && adapterId === "local" ? t("customerUpdateBtn") : t("customerSubmitBtn");
       } finally {
         busy = false;
         fieldset.disabled = complete;

@@ -70,11 +70,20 @@
       }
     }
 
-    new MutationObserver(syncAllThemes).observe(document.body, {
-      attributes: true,
-      attributeFilter: ["class"]
-    });
-    window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change", syncAllThemes);
+    let themeFrame = 0;
+    function scheduleThemeSync() {
+      if (themeFrame) return;
+      themeFrame = requestAnimationFrame(() => {
+        themeFrame = 0;
+        syncAllThemes();
+      });
+    }
+
+    const themeObserver = new MutationObserver(scheduleThemeSync);
+    const themeOpts = { attributes: true, attributeFilter: ["class", "style", "data-theme", "data-color-scheme"] };
+    if (document.body) themeObserver.observe(document.body, themeOpts);
+    if (document.documentElement) themeObserver.observe(document.documentElement, themeOpts);
+    window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change", scheduleThemeSync);
 
     function ui(parent, css, markup) {
       const host = document.createElement("span");
@@ -265,6 +274,7 @@
       openPanel,
       captureSelection,
       onChatChange(nextKey) {
+        scheduleThemeSync();
         if (activeChatKey !== nextKey) {
           activeChatKey = nextKey;
           updateMessages?.({ chatLanguages: { newValue: prefs.chatLanguages } });

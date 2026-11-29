@@ -434,6 +434,15 @@
   "customerSubmitBtn": {
     "message": "确认建档"
   },
+  "customerUpdateBtn": {
+    "message": "更新档案"
+  },
+  "customerLoadedExisting": {
+    "message": "已加载该客户的本地档案（编号 $1），可直接查看或修改保存。"
+  },
+  "customerUpdated": {
+    "message": "客户档案已更新，编号 $1"
+  },
   "customerCreated": {
     "message": "已建立客户档案，编号 $1"
   },

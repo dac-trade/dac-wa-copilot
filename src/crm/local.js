@@ -32,17 +32,42 @@
     STORAGE_KEY,
     toCsv,
     toJson,
-    async saveCustomer({ customer, storage = chrome.storage.local }) {
+    async saveCustomer({ customer, chatKey = "", existingCustomerId = "", storage = chrome.storage.local }) {
       const data = await storage.get(STORAGE_KEY);
       const records = Array.isArray(data[STORAGE_KEY]) ? [...data[STORAGE_KEY]] : [];
-      const existing = records.find(r => r.whatsapp === customer.whatsapp);
-      if (existing) {
+      const cleanChatKey = typeof chatKey === "string" ? chatKey.trim().slice(0, 200) : "";
+
+      if (existingCustomerId) {
+        const idx = records.findIndex(r => r.customer_id === existingCustomerId);
+        if (idx !== -1) {
+          const prev = records[idx];
+          records[idx] = {
+            ...prev,
+            ...customer,
+            customer_id: prev.customer_id,
+            chat_key: cleanChatKey || prev.chat_key || "",
+            created_at: prev.created_at || new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          };
+          await storage.set({ [STORAGE_KEY]: records });
+          return { status: "updated", customerId: prev.customer_id };
+        }
+      }
+
+      const existingIdx = records.findIndex(r => r.whatsapp === customer.whatsapp);
+      if (existingIdx !== -1) {
+        const existing = records[existingIdx];
+        if (cleanChatKey && !existing.chat_key) {
+          records[existingIdx] = { ...existing, chat_key: cleanChatKey };
+          await storage.set({ [STORAGE_KEY]: records });
+        }
         return { status: "existing", customerId: existing.customer_id };
       }
       const customerId = "LOC-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2, 6).toUpperCase();
       records.push({
         customer_id: customerId,
         ...customer,
+        ...(cleanChatKey ? { chat_key: cleanChatKey } : {}),
         created_at: new Date().toISOString()
       });
       await storage.set({ [STORAGE_KEY]: records });

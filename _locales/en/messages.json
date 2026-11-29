@@ -434,6 +434,15 @@
   "customerSubmitBtn": {
     "message": "Confirm & Save"
   },
+  "customerUpdateBtn": {
+    "message": "Update Profile"
+  },
+  "customerLoadedExisting": {
+    "message": "Loaded existing local profile (ID: $1). Review or edit and save to update."
+  },
+  "customerUpdated": {
+    "message": "Customer profile updated (ID: $1)"
+  },
   "customerCreated": {
     "message": "Customer saved (ID: $1)"
   },

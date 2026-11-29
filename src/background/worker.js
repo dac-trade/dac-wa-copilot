@@ -90,7 +90,12 @@ async function handleCreateCustomer(msg) {
   }
 
   if (adapterId === "local") {
-    return adapter.saveCustomer({ customer, storage: chrome.storage.local });
+    return adapter.saveCustomer({
+      customer,
+      chatKey: typeof msg.chatKey === "string" ? msg.chatKey : "",
+      existingCustomerId: typeof msg.existingCustomerId === "string" ? msg.existingCustomerId : "",
+      storage: chrome.storage.local
+    });
   }
 
   const crmAuth = await WAT.secrets.getSecret("crmAuth", prefs.credentialStorage);
