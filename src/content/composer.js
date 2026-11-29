@@ -5,7 +5,7 @@
     const { t } = WAT.i18n;
     const wa = WAT.wa;
 
-    const css = `:host{display:flex;flex-direction:column;flex:none;width:100%;min-width:0;box-sizing:border-box;grid-column:1/-1;align-self:stretch;position:relative;z-index:2;font:12.5px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--wat-fg);background:var(--wat-bar-bg);border-top:1px solid var(--wat-border)}
+    const css = `:host{display:flex;flex-direction:column;flex:none;width:100%;min-width:0;box-sizing:border-box;grid-column:1/-1;align-self:stretch;position:relative;z-index:20;transition:margin-bottom .12s ease;font:12.5px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:var(--wat-fg);background:var(--wat-bar-bg);border-top:1px solid var(--wat-border)}
       .bar,.group,.preview{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
       .bar{padding:6px 12px;gap:6px 10px}
       .group{padding:2px 8px;border-radius:9px;background:var(--wat-surface);border:1px solid var(--wat-border);gap:7px}
@@ -190,6 +190,43 @@
     const dockSize = typeof ResizeObserver === "function" ? new ResizeObserver(queueSync) : null;
     dockSize?.observe(host);
 
+    function getFooterTopOverflow(footer) {
+      const footerBox = footer.getBoundingClientRect();
+      if (!footerBox.width) return 0;
+      let minTop = footerBox.top;
+
+      // 1. Check children inside footer that overflow above footerBox.top (e.g. WhatsApp quoted reply bar)
+      const descendants = footer.querySelectorAll("div, section, aside");
+      for (const el of descendants) {
+        if (el === host || el.hasAttribute(wa.OWN_ATTR)) continue;
+        const style = getComputedStyle(el);
+        if (style.display === "none" || style.visibility === "hidden") continue;
+        const r = el.getBoundingClientRect();
+        if (r.height < 20 || r.height > 260 || r.width < footerBox.width * 0.4) continue;
+        if (r.top < minTop - 2 && r.bottom >= footerBox.top - 12 && r.bottom <= footerBox.bottom + 12) {
+          minTop = r.top;
+        }
+      }
+
+      // 2. Check absolutely/fixed-positioned sibling overlays anchored above footer
+      const parent = footer.parentElement;
+      if (parent) {
+        for (const el of parent.children) {
+          if (el === footer || el === host || el.hasAttribute(wa.OWN_ATTR)) continue;
+          const style = getComputedStyle(el);
+          if (style.position !== "absolute" && style.position !== "fixed") continue;
+          if (style.display === "none" || style.visibility === "hidden") continue;
+          const r = el.getBoundingClientRect();
+          if (r.height < 20 || r.height > 260 || r.width < footerBox.width * 0.4) continue;
+          if (r.top < minTop - 2 && r.bottom >= footerBox.top - 12 && r.bottom <= footerBox.bottom + 12) {
+            minTop = r.top;
+          }
+        }
+      }
+
+      return Math.max(0, Math.round(footerBox.top - minTop));
+    }
+
     function placeDock(footer) {
       if (footer !== footerAnchor) {
         if (footerAnchor) dockSize?.unobserve(footerAnchor);
@@ -204,6 +241,7 @@
       const native = getComputedStyle(footer);
       const below = prefs.draftPosition === "below";
       const column = layout.display.includes("flex") && layout.flexDirection.startsWith("column");
+      const topOverflow = getFooterTopOverflow(footer);
       if (column && native.position !== "fixed" && native.position !== "absolute") {
         if (host.dataset.dock !== "stack") {
           host.removeAttribute("style");
@@ -212,6 +250,7 @@
         host.style.order = native.order;
         host.dataset.placement = below ? "below" : "above";
         const before = layout.flexDirection === "column-reverse" ? below : !below;
+        host.style.marginBottom = !below && topOverflow > 0 ? `${topOverflow}px` : "";
         if (before && footer.previousElementSibling !== host) footer.before(host);
         if (!before && footer.nextElementSibling !== host) footer.after(host);
         return;
@@ -220,11 +259,12 @@
       host.dataset.dock = "floating";
       if (host.parentNode !== document.body) document.body.append(host);
       const box = footer.getBoundingClientRect();
+      const effectiveTop = Math.max(0, box.top - topOverflow);
       const height = window.innerHeight;
       const left = Math.max(0, box.left);
       host.style.left = left + "px";
       host.style.width = Math.max(0, Math.min(window.innerWidth, box.right) - left) + "px";
-      const aboveSpace = Math.max(0, Math.min(height, box.top));
+      const aboveSpace = Math.max(0, Math.min(height, effectiveTop));
       const belowSpace = Math.max(0, height - Math.max(0, box.bottom));
       const needed = Math.min(host.scrollHeight, height * 0.3);
       const useBelow = below
