@@ -193,6 +193,50 @@ textarea {
   margin: 6px 0 0;
   line-height: 1.45;
 }
+.provider-caps {
+  margin-top: 8px;
+}
+.cap-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cap-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+.cap-badge.supported {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.cap-badge.unsupported {
+  background: var(--surface-alt);
+  color: var(--muted);
+  border-color: var(--border);
+  text-decoration: line-through;
+  text-decoration-color: currentColor;
+}
+.cap-notice {
+  margin: 7px 0 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  color: #92400e;
+}
+@media (prefers-color-scheme: dark) {
+  .cap-notice {
+    color: #fcd34d;
+  }
+}
 .row-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;

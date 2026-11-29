@@ -538,5 +538,32 @@
   },
   "backupImportedOk": {
     "message": "Imported! Merged $1 customer memories and $2 local CRM records."
+  },
+  "capTranslate": {
+    "message": "Text Translation"
+  },
+  "capAiAssistant": {
+    "message": "AI Reply & Memory"
+  },
+  "capVoice": {
+    "message": "Voice Transcribe & Translate"
+  },
+  "capNoticeNoVoice": {
+    "message": "Note: $1 does not support voice transcription & translation. Switch to Google Gemini or OpenAI if you need voice translation."
+  },
+  "capNoticeNoLlmNoVoice": {
+    "message": "Note: $1 only supports text translation and does not support AI Reply Suggestions, Customer Memory, or Voice Translation."
+  },
+  "capNoticeCustomVoice": {
+    "message": "Note: Voice transcription on a Custom endpoint requires an OpenAI-compatible /audio/transcriptions (Whisper) endpoint."
+  },
+  "errVoiceUnsupported": {
+    "message": "$1 does not support voice transcription & translation. Please switch to Google Gemini or OpenAI (or a Whisper-compatible Custom endpoint) in Settings → Translation."
+  },
+  "errMemoryUnsupported": {
+    "message": "AI Customer Memory requires an LLM provider (e.g. DeepSeek, Doubao, OpenAI, Qwen, Gemini, Claude). $1 only supports text translation."
+  },
+  "errSuggestUnsupported": {
+    "message": "AI Reply Suggestions require an LLM provider (e.g. DeepSeek, Doubao, OpenAI, Qwen, Gemini, Claude). $1 only supports text translation."
   }
 }

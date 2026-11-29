@@ -56,11 +56,47 @@
     $("model").required = useCustomInput;
   }
 
+  function renderProviderCapabilities(provider) {
+    const badgesEl = $("providerCapBadges");
+    const noticeEl = $("providerCapNotice");
+    if (!badgesEl || !noticeEl) return;
+    badgesEl.textContent = "";
+
+    const caps = WAT.providers.getCapabilities(provider);
+    const items = [
+      { key: "capTranslate", supported: caps.translate },
+      { key: "capAiAssistant", supported: caps.aiAssistant },
+      { key: "capVoice", supported: caps.voice }
+    ];
+    for (const item of items) {
+      const badge = document.createElement("span");
+      badge.className = `cap-badge ${item.supported ? "supported" : "unsupported"}`;
+      badge.textContent = `${item.supported ? "✓" : "✕"} ${t(item.key)}`;
+      badgesEl.append(badge);
+    }
+
+    const providerName = provider?.shortName || provider?.name || "";
+    if (!caps.aiAssistant && !caps.voice) {
+      noticeEl.textContent = t("capNoticeNoLlmNoVoice", providerName);
+      noticeEl.hidden = false;
+    } else if (!caps.voice) {
+      noticeEl.textContent = t("capNoticeNoVoice", providerName);
+      noticeEl.hidden = false;
+    } else if (provider?.id === "custom") {
+      noticeEl.textContent = t("capNoticeCustomVoice");
+      noticeEl.hidden = false;
+    } else {
+      noticeEl.textContent = "";
+      noticeEl.hidden = true;
+    }
+  }
+
   function renderProviderFields(providerId) {
     const provider = WAT.providers.get(providerId);
     const cfg = prefs.providerConfigs[providerId] || {};
     const savedModel = cfg.model || provider?.defaultModel || "";
 
+    renderProviderCapabilities(provider);
     $("baseUrl").value = cfg.baseUrl || provider?.defaultBaseUrl || "";
     $("apiKey").value = "";
     $("advancedProviderDetails").open = Boolean(provider?.expandAdvanced);

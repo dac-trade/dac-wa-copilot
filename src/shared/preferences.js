@@ -8,6 +8,7 @@
       openai: { baseUrl: "https://api.openai.com/v1", model: "gpt-6.2-sol" },
       qwen: { baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen3.5-flash" },
       moonshot: { baseUrl: "https://api.moonshot.cn/v1", model: "kimi-k3.1-pro-highspeed" },
+      doubao: { baseUrl: "https://ark.cn-beijing.volces.com/api/v3", model: "doubao-seed-2-0-lite-260215" },
       gemini: { baseUrl: "https://generativelanguage.googleapis.com/v1beta", model: "gemini-3.8-flash" },
       anthropic: { baseUrl: "https://api.anthropic.com/v1", model: "claude-haiku-5-5" },
       openrouter: { baseUrl: "https://openrouter.ai/api/v1", model: "openai/gpt-6.2-sol" },

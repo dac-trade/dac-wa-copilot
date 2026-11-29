@@ -38,10 +38,23 @@
     return [...registry.values()];
   }
 
+  function getCapabilities(provider) {
+    if (!provider) return { translate: false, aiAssistant: false, voice: false };
+    return {
+      translate: true,
+      aiAssistant: provider.supportsLLM !== false,
+      voice: Boolean(
+        typeof provider.transcribeAndTranslate === "function" ||
+          (provider.supportsAudioTranscribe && typeof provider.transcribeAudio === "function")
+      )
+    };
+  }
+
   WAT.providers = {
     register,
     get,
     list,
+    getCapabilities,
     buildSystemPrompt,
     formatHttpError
   };

@@ -7,6 +7,7 @@
     shortName: "DeepL",
     keyUrl: "https://www.deepl.com/account/summary",
     requiresModel: false,
+    supportsLLM: false,
     allowLocalHttp: false,
     isKeyOptional() {
       return false;

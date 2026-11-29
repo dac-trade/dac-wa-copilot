@@ -25,13 +25,14 @@ function mockFetch(status, body) {
   return fn;
 }
 
-test("all 10 built-in AI providers register cleanly", () => {
+test("all 11 built-in AI providers register cleanly", () => {
   const ids = registry.list().map(p => p.id);
   assert.deepEqual(ids, [
     "deepseek",
     "openai",
     "qwen",
     "moonshot",
+    "doubao",
     "openrouter",
     "ollama",
     "custom",
@@ -39,6 +40,45 @@ test("all 10 built-in AI providers register cleanly", () => {
     "anthropic",
     "deepl"
   ]);
+});
+
+test("doubao uses volcengine ark endpoint and sends bearer auth", async () => {
+  const doubao = registry.get("doubao");
+  const mf = mockFetch(200, { choices: [{ message: { content: "您好，请问有什么可以帮您？" } }] });
+  const res = await doubao.translate(
+    { text: "Hello, how can I help?", targetLang: "zh", targetEnglishName: "Simplified Chinese" },
+    { baseUrl: doubao.defaultBaseUrl, model: doubao.defaultModel },
+    "ark-test-key",
+    mf
+  );
+  assert.equal(res.text, "您好，请问有什么可以帮您？");
+  const req = mf.getCaptured();
+  assert.equal(req.url, "https://ark.cn-beijing.volces.com/api/v3/chat/completions");
+  assert.equal(req.init.headers.Authorization, "Bearer ark-test-key");
+  assert.equal(req.jsonBody.model, "doubao-seed-2-0-lite-260215");
+});
+
+test("provider capability detection accurately flags llm and voice support", () => {
+  assert.deepEqual(registry.getCapabilities(registry.get("doubao")), {
+    translate: true,
+    aiAssistant: true,
+    voice: false
+  });
+  assert.deepEqual(registry.getCapabilities(registry.get("gemini")), {
+    translate: true,
+    aiAssistant: true,
+    voice: true
+  });
+  assert.deepEqual(registry.getCapabilities(registry.get("openai")), {
+    translate: true,
+    aiAssistant: true,
+    voice: true
+  });
+  assert.deepEqual(registry.getCapabilities(registry.get("deepl")), {
+    translate: true,
+    aiAssistant: false,
+    voice: false
+  });
 });
 
 test("deepseek uses built-in baseUrl/model and sends bearer auth", async () => {

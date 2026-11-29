@@ -194,6 +194,19 @@
       keyUrl: "https://platform.kimi.ai/console/api-keys"
     },
     {
+      id: "doubao",
+      name: "豆包 Doubao (火山方舟)",
+      shortName: "豆包",
+      defaultBaseUrl: "https://ark.cn-beijing.volces.com/api/v3",
+      defaultModel: "doubao-seed-2-0-lite-260215",
+      models: [
+        { id: "doubao-seed-2-0-lite-260215", label: "Doubao Seed 2.0 Lite (Recommended)" },
+        { id: "doubao-seed-2-0-mini-260215", label: "Doubao Seed 2.0 Mini (Ultra Fast)" },
+        { id: "doubao-seed-2-0-pro-260215", label: "Doubao Seed 2.0 Pro (Flagship)" }
+      ],
+      keyUrl: "https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey"
+    },
+    {
       id: "openrouter",
       name: "OpenRouter",
       shortName: "OpenRouter",

@@ -538,5 +538,32 @@
   },
   "backupImportedOk": {
     "message": "导入成功！合并更新了 $1 条客户记忆、$2 条本地客户档案。"
+  },
+  "capTranslate": {
+    "message": "文本翻译"
+  },
+  "capAiAssistant": {
+    "message": "AI 回复与记忆"
+  },
+  "capVoice": {
+    "message": "语音转写与翻译"
+  },
+  "capNoticeNoVoice": {
+    "message": "提示：$1 暂不支持语音转写与翻译；如需语音翻译，请切换至 Google Gemini 或 OpenAI。"
+  },
+  "capNoticeNoLlmNoVoice": {
+    "message": "提示：$1 仅支持文本翻译，不支持 AI 回复建议、客户记忆和语音转写。"
+  },
+  "capNoticeCustomVoice": {
+    "message": "提示：自定义接口若需使用语音转写与翻译，服务端需兼容 OpenAI /audio/transcriptions (Whisper) 接口。"
+  },
+  "errVoiceUnsupported": {
+    "message": "$1 暂不支持语音转文字与翻译，请在「设置 → 翻译设置」切换到 Google Gemini 或 OpenAI（或支持音频转写的自定义接口）。"
+  },
+  "errMemoryUnsupported": {
+    "message": "AI 客户记忆需要大模型平台（如 DeepSeek、豆包、OpenAI、通义千问、Gemini、Claude），$1 仅支持文本翻译。"
+  },
+  "errSuggestUnsupported": {
+    "message": "AI 回复建议需要大模型平台（如 DeepSeek、豆包、OpenAI、通义千问、Gemini、Claude），$1 仅支持文本翻译。"
   }
 }

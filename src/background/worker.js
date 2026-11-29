@@ -19,6 +19,11 @@ async function getPrefs() {
   return WAT.prefs.mergePreferences(stored);
 }
 
+function tMsg(key, substitutions, fallback) {
+  const localized = chrome.i18n?.getMessage?.(key, substitutions);
+  return localized || fallback;
+}
+
 async function handleTranslate(msg) {
   const source = typeof msg.text === "string" ? msg.text.trim() : "";
   if (!source || source.length > 12000) {
@@ -114,8 +119,15 @@ async function handleSummarizeChat(msg) {
   if (!provider) {
     throw new Error(`Unknown provider: ${providerId}`);
   }
-  if (providerId === "deepl") {
-    throw new Error("AI Customer Memory requires an LLM provider (e.g. DeepSeek, OpenAI, Qwen, Gemini, Claude). DeepL only supports translation.");
+  if (!WAT.providers.getCapabilities(provider).aiAssistant) {
+    const pName = provider.shortName || provider.name || providerId;
+    throw new Error(
+      tMsg(
+        "errMemoryUnsupported",
+        pName,
+        `AI Customer Memory requires an LLM provider (e.g. DeepSeek, Doubao, OpenAI, Qwen, Gemini, Claude). ${pName} only supports translation.`
+      )
+    );
   }
 
   const providerConfig = prefs.providerConfigs?.[providerId] || {};
@@ -164,8 +176,15 @@ async function handleSuggestReplies(msg) {
   if (!provider) {
     throw new Error(`Unknown provider: ${providerId}`);
   }
-  if (providerId === "deepl") {
-    throw new Error("AI Reply Suggestions require an LLM provider (e.g. DeepSeek, OpenAI, Qwen, Gemini, Claude). DeepL only supports translation.");
+  if (!WAT.providers.getCapabilities(provider).aiAssistant) {
+    const pName = provider.shortName || provider.name || providerId;
+    throw new Error(
+      tMsg(
+        "errSuggestUnsupported",
+        pName,
+        `AI Reply Suggestions require an LLM provider (e.g. DeepSeek, Doubao, OpenAI, Qwen, Gemini, Claude). ${pName} only supports translation.`
+      )
+    );
   }
 
   const providerConfig = prefs.providerConfigs?.[providerId] || {};
@@ -229,8 +248,13 @@ async function handleTranscribeVoice(msg) {
   const canGemini = typeof provider.transcribeAndTranslate === "function";
   const canOpenAI = Boolean(provider.supportsAudioTranscribe && typeof provider.transcribeAudio === "function");
   if (!canGemini && !canOpenAI) {
+    const pName = provider.shortName || provider.name || providerId;
     throw new Error(
-      "当前所选平台暂不支持语音转文字，请在「设置 → 翻译设置」切换到 Google Gemini 或 OpenAI（或支持音频转写的自定义接口）。"
+      tMsg(
+        "errVoiceUnsupported",
+        pName,
+        `${pName} does not support voice transcription & translation. Please switch to Google Gemini or OpenAI in Settings → Translation.`
+      )
     );
   }
 

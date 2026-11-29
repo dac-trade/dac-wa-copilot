@@ -29,6 +29,10 @@
         <div class="card">
           <label for="providerId" data-i18n="providerLabel">AI Provider</label>
           <select id="providerId"></select>
+          <div id="providerCapabilities" class="provider-caps" aria-live="polite">
+            <div id="providerCapBadges" class="cap-badges"></div>
+            <p id="providerCapNotice" class="cap-notice" hidden></p>
+          </div>
 
           <div id="modelSelectRow">
             <label for="modelSelect" data-i18n="modelLabel">Model</label>
