@@ -26,9 +26,10 @@
       .brand-badge svg{width:18px;height:18px;flex-shrink:0;border-radius:4px;display:block}
       button:disabled{opacity:.48;cursor:default}
       :host([data-placement="below"]) .preview{order:-1}
-      .preview{border-top:1px solid var(--wat-border);background:var(--wat-surface);padding:8px 12px;gap:10px}
+      .preview{border-top:1px solid var(--wat-border);background:var(--wat-surface);padding:8px 14px 8px 12px;gap:10px;flex-wrap:nowrap;width:100%;max-width:100%;box-sizing:border-box}
       .preview[hidden],[hidden]{display:none!important}
-      output{flex:1;min-width:10em;max-height:16vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font-size:13.5px;line-height:1.5;color:var(--wat-fg);padding-inline-start:8px;border-inline-start:2.5px solid var(--wat-accent)}`;
+      .preview #apply{flex-shrink:0;white-space:nowrap}
+      output{flex:1;min-width:0;max-height:16vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font-size:13.5px;line-height:1.5;color:var(--wat-fg);padding-inline-start:8px;border-inline-start:2.5px solid var(--wat-accent)}`;
 
     const BRAND_SVG = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0d1118"/><path d="M20.2 8.5H12.8L7.5 13.8V18.2L12.8 23.5H20.8L24.5 19.8V18.2H21.4L19.1 20.5H14.1L10.5 16.9V15.1L14.1 11.5H18.4L20.2 8.5Z" fill="#ffffff"/><path d="M19.8 11.5L22.3 8.5H25V13.8L22.2 16.6V11.5H19.8Z" fill="#f15a24"/></svg>`;
 
@@ -80,7 +81,11 @@
         try {
           if ((key === "readLanguage" || key === "replyLanguage") && prefs.perChatLanguage && chatKey) {
             const nextMap = { ...(prefs.chatLanguages || {}) };
-            nextMap[chatKey] = { ...(nextMap[chatKey] || {}), [key]: value };
+            nextMap[chatKey] = {
+              ...(nextMap[chatKey] || {}),
+              [key]: value,
+              ...(key === "replyLanguage" ? { replyManual: true } : {})
+            };
             // Cap stored chat language overrides to prevent unbounded storage growth
             const keys = Object.keys(nextMap);
             if (keys.length > 200) delete nextMap[keys[0]];
@@ -136,6 +141,67 @@
       localTimeEl.dataset.status = info.status;
       localTimeEl.textContent = `🕒 ${info.label} ${info.time}`;
       localTimeEl.title = `${info.label} ${info.time} (${info.statusLabel})`;
+    }
+
+    let detectTimer = 0;
+    let lastDetectedChatKey = "";
+
+    async function autoDetectChatReplyLanguage(targetChatKey, attempt = 0) {
+      if (!targetChatKey || targetChatKey !== chatKey || !prefs.perChatLanguage) return;
+      const saved = prefs.chatLanguages?.[targetChatKey];
+      if (saved?.replyManual) return;
+
+      const messages = wa.getRecentMessages(12);
+      if (!messages.length) {
+        if (attempt < 3) {
+          detectTimer = setTimeout(() => autoDetectChatReplyLanguage(targetChatKey, attempt + 1), 600);
+        }
+        return;
+      }
+
+      const incoming = messages.filter(m => m.direction === "in").map(m => m.text).filter(Boolean);
+      const outgoing = messages.filter(m => m.direction === "out").map(m => m.text).filter(Boolean);
+      // Prioritize customer's incoming messages; include outgoing if incoming text is short
+      let sample = incoming.slice(-6).join("\n");
+      if (sample.length < 40 && outgoing.length) {
+        sample = [...incoming.slice(-6), ...outgoing.slice(-4)].join("\n");
+      }
+      if (!sample.trim()) return;
+
+      const resolved = WAT.prefs.resolveChatLanguages(prefs, targetChatKey);
+      let detected = "";
+      try {
+        const reply = await chrome.runtime.sendMessage({
+          kind: "detectLanguage",
+          text: sample.slice(0, 1500),
+          readLanguage: resolved.readLanguage
+        });
+        if (reply?.ok && reply.language) detected = reply.language;
+      } catch {
+        // Fallback to local heuristic if worker call fails
+        detected = WAT.langDetect?.pickBestLanguage({ text: sample, readLanguage: resolved.readLanguage }) || "";
+      }
+
+      if (targetChatKey !== chatKey || !detected || !WAT.prefs.languages[detected]) return;
+      lastDetectedChatKey = targetChatKey;
+      if (detected === resolved.replyLanguage) return;
+
+      const nextMap = { ...(prefs.chatLanguages || {}) };
+      nextMap[targetChatKey] = { ...(nextMap[targetChatKey] || {}), replyLanguage: detected, replyManual: false };
+      const keys = Object.keys(nextMap);
+      if (keys.length > 200) delete nextMap[keys[0]];
+      try {
+        await chrome.storage.local.set({ chatLanguages: nextMap });
+      } catch {}
+    }
+
+    function scheduleLanguageDetect() {
+      clearTimeout(detectTimer);
+      if (!chatKey || !prefs.perChatLanguage) return;
+      const saved = prefs.chatLanguages?.[chatKey];
+      if (saved?.replyManual || lastDetectedChatKey === chatKey) return;
+      const targetKey = chatKey;
+      detectTimer = setTimeout(() => autoDetectChatReplyLanguage(targetKey, 0), 350);
     }
 
     function syncControls() {
@@ -294,8 +360,10 @@
         chatKey = nextKey;
         draft = value;
         if (switched) {
+          lastDetectedChatKey = "";
           onChatChange?.(chatKey);
           syncControls();
+          scheduleLanguageDetect();
         }
         schedule();
         render();

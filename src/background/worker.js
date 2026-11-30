@@ -2,6 +2,7 @@ importScripts(
   "../shared/preferences.js",
   "../shared/utils.js",
   "../shared/secrets.js",
+  "../shared/lang-detect.js",
   "../shared/summary.js",
   "../shared/reply-suggest.js",
   "../providers/registry.js",
@@ -371,6 +372,25 @@ async function handleTranscribeVoice(msg) {
   return { transcript, translation: translated.text };
 }
 
+async function handleDetectLanguage(msg) {
+  const sample = String(msg.text || "").trim().slice(0, 2000);
+  if (!sample) return { language: "" };
+  let cldResult = null;
+  try {
+    if (chrome.i18n && typeof chrome.i18n.detectLanguage === "function") {
+      cldResult = await chrome.i18n.detectLanguage(sample);
+    }
+  } catch {
+    cldResult = null;
+  }
+  const language = WAT.langDetect.pickBestLanguage({
+    cldResult,
+    text: sample,
+    readLanguage: msg.readLanguage || ""
+  });
+  return { language };
+}
+
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id) return;
 
@@ -385,6 +405,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     else if (message.kind === "summarizeChat") task = handleSummarizeChat(message);
     else if (message.kind === "suggestReplies") task = handleSuggestReplies(message);
     else if (message.kind === "transcribeVoice") task = handleTranscribeVoice(message);
+    else if (message.kind === "detectLanguage") task = handleDetectLanguage(message);
     else if (message.kind === "createCustomer") task = handleCreateCustomer(message);
     else if (message.kind === "lookupCustomer") task = handleLookupCustomer(message);
     else return;
