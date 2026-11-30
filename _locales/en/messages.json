@@ -464,6 +464,9 @@
   "customerLookupUnsupported": {
     "message": "CRM endpoint does not support GET lookup yet. You can still submit normally."
   },
+  "customerUpdateUnsupported": {
+    "message": "Record already exists in Cloud CRM (ID: $1). Endpoint does not support PATCH updates yet; local cache updated."
+  },
   "errDisconnected": {
     "message": "Extension connection lost. Please refresh WhatsApp Web."
   },

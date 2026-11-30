@@ -60,15 +60,16 @@
         '- 已有客户：返回 HTTP `200` 或 `409` + `{"status":"existing","customer_id":"C123"}`。',
         "- 错误码：`401/403`（令牌无效或无权限）、`400/422`（字段校验失败）、`409`（数据冲突）。",
         "",
-        "### 3. 云端查档回填（多电脑同步 · 强烈建议支持）",
-        "- 同一个 HTTPS 地址支持 `GET <建档接口>?whatsapp=<URL编码后的E.164号码>`，复用相同认证请求头，在当前令牌员工权限范围内按规范化 `whatsapp` 号码查询。",
-        '- 查到客户：返回 HTTP `200` + `{"status":"existing","customer_id":"C123","customer":{"name":"Alex","whatsapp":"+12025550123","company":"Example Trading","email":"alex@example.com","country":"美国","inquiry":"..."}}`。',
-        '- 未查到：返回 HTTP `404` 或 HTTP `200` + `{"status":"not_found"}`。',
+        "### 3. 云端查档回填与更新档案（多电脑同步 · 强烈建议支持）",
+        "- **查档**：同一个 HTTPS 地址支持 `GET <建档接口>?whatsapp=<URL编码后的E.164号码>`，复用相同认证请求头，在当前令牌员工权限范围内按规范化 `whatsapp` 号码查询。",
+        '  - 查到客户：返回 HTTP `200` + `{"status":"existing","customer_id":"C123","customer":{"name":"Alex","whatsapp":"+12025550123","company":"Example Trading","email":"alex@example.com","country":"美国","inquiry":"..."}}`。',
+        '  - 未查到：返回 HTTP `404` 或 HTTP `200` + `{"status":"not_found"}`。',
+        "- **更新已有客户**：同一个 HTTPS 地址支持 `PATCH <建档接口>`，请求体与 `POST` 相同（可选带 `customer_id`），按 `customer_id` 或规范化 `whatsapp` 在员工权限范围内更新客户姓名、公司、邮箱、国家与询盘备注，成功返回 HTTP `200` + `{\"status\":\"updated\",\"customer_id\":\"C123\"}`。",
         "",
         "### 4. 完成后请告诉我",
         "1) 最终可填进插件的 HTTPS 接口地址；",
         "2) 获取或签发访问令牌的方式；",
-        "3) 如需字段映射，给出对应的自定义 JSON 模板，并补充接口自动化测试（覆盖新建、查重、幂等重试、GET 查档命中/未命中、401、400）。"
+        "3) 如需字段映射，给出对应的自定义 JSON 模板，并补充接口自动化测试（覆盖新建、查重、幂等重试、GET 查档命中/未命中、PATCH 更新、401、400）。"
       ].join("\n");
     }
 
@@ -99,13 +100,14 @@
       '- Existing: HTTP `200` or `409` + `{"status":"existing","customer_id":"C123"}`.',
       "- Errors: `401/403` (auth/permission), `400/422` (validation), `409` (conflict).",
       "",
-      "### 3. Cloud Lookup & Auto-Fill (Multi-Device Sync · Recommended)",
-      "- Support `GET <same-endpoint>?whatsapp=<url-encoded E.164>` using the same auth header, scoped to the token owner's permissions.",
-      '- Found: HTTP `200` + `{"status":"existing","customer_id":"C123","customer":{"name":"Alex","whatsapp":"+12025550123","company":"Example Trading","email":"alex@example.com","country":"United States","inquiry":"..."}}`.',
-      '- Not found: HTTP `404` or HTTP `200` + `{"status":"not_found"}`.',
+      "### 3. Cloud Lookup & Update (Multi-Device Sync · Recommended)",
+      "- **Lookup**: Support `GET <same-endpoint>?whatsapp=<url-encoded E.164>` using the same auth header, scoped to the token owner's permissions.",
+      '  - Found: HTTP `200` + `{"status":"existing","customer_id":"C123","customer":{"name":"Alex","whatsapp":"+12025550123","company":"Example Trading","email":"alex@example.com","country":"United States","inquiry":"..."}}`.',
+      '  - Not found: HTTP `404` or HTTP `200` + `{"status":"not_found"}`.',
+      '- **Update existing**: Support `PATCH <same-endpoint>` with the same JSON payload (plus optional `customer_id`), updating the existing record within the token owner\'s scope and returning HTTP `200` + `{"status":"updated","customer_id":"C123"}`.',
       "",
       "### 4. Deliverables",
-      "Provide the final HTTPS endpoint URL, how to obtain the token, any optional JSON payload template, and automated tests covering created, existing, idempotent retry, GET lookup found/not_found, 401, and 400."
+      "Provide the final HTTPS endpoint URL, how to obtain the token, any optional JSON payload template, and automated tests covering created, existing, idempotent retry, GET lookup, PATCH update, 401, and 400."
     ].join("\n");
   }
 
@@ -205,7 +207,17 @@
       const parsed = extractLookupCustomer(data, phone);
       return parsed || { found: false };
     },
-    async saveCustomer({ customer, config, token, requestId, destination, fetchImpl = fetch, checkPermission }) {
+    async saveCustomer({
+      customer,
+      config,
+      token,
+      requestId,
+      destination,
+      isUpdate = false,
+      remoteCustomerId = "",
+      fetchImpl = fetch,
+      checkPermission
+    }) {
       const endpoint = String(config?.endpoint || "").trim();
       if (!endpoint) throw new Error("Please configure a CRM Webhook endpoint in Settings.");
       const url = WAT.utils.validateEndpointUrl(endpoint, { allowLocalHttp: false });
@@ -223,7 +235,59 @@
       });
 
       const template = String(config?.payloadTemplate || "").trim();
-      const payload = template ? renderPayloadTemplate(template, customer) : customer;
+      const basePayload = template ? renderPayloadTemplate(template, customer) : customer;
+
+      const parseValidId = data => {
+        const rawId = data?.customer_id ?? data?.id ?? data?.recordId;
+        return typeof rawId === "string"
+          ? rawId.trim()
+          : Number.isSafeInteger(rawId) && rawId > 0
+            ? String(rawId)
+            : "";
+      };
+
+      // If updating an existing record, try PATCH on the same endpoint first; fall back to POST on 404/405/501.
+      let patchUnsupported = false;
+      if (isUpdate) {
+        const patchBody =
+          !template && remoteCustomerId
+            ? { ...basePayload, customer_id: remoteCustomerId }
+            : basePayload;
+        let patchRes;
+        try {
+          patchRes = await fetchImpl(url.href, {
+            method: "PATCH",
+            credentials: "omit",
+            redirect: "error",
+            signal: AbortSignal.timeout(20000),
+            headers,
+            body: JSON.stringify(patchBody)
+          });
+        } catch {
+          throw new Error("No confirmation received from CRM. Please check your CRM before retrying.");
+        }
+
+        if (patchRes.ok) {
+          const patchData = await patchRes.json().catch(() => null);
+          const validId = parseValidId(patchData) || String(remoteCustomerId || "").trim();
+          return {
+            status: "updated",
+            customerId: (validId || requestId.slice(0, 8)).slice(0, 120)
+          };
+        }
+
+        if (patchRes.status === 404 || patchRes.status === 405 || patchRes.status === 501) {
+          patchUnsupported = true;
+        } else if (patchRes.status === 401 || patchRes.status === 403) {
+          throw new Error("CRM rejected credentials. Please check your token and permissions.");
+        } else if (patchRes.status === 409) {
+          throw new Error("Customer record conflict (HTTP 409). Please check existing records in your CRM.");
+        } else if (patchRes.status === 400 || patchRes.status === 422) {
+          throw new Error("CRM rejected fields (HTTP " + patchRes.status + "). Please verify your payload mapping.");
+        } else {
+          throw new Error(`CRM returned HTTP ${patchRes.status}. Please verify in your CRM before retrying.`);
+        }
+      }
 
       let response;
       try {
@@ -233,33 +297,42 @@
           redirect: "error",
           signal: AbortSignal.timeout(20000),
           headers,
-          body: JSON.stringify(payload)
+          body: JSON.stringify(basePayload)
         });
       } catch {
         throw new Error("No confirmation received from CRM. Please check your CRM before retrying.");
       }
 
       const data = await response.json().catch(() => null);
-      const rawId = data?.customer_id ?? data?.id ?? data?.recordId;
-      const validId =
-        typeof rawId === "string"
-          ? rawId.trim()
-          : Number.isSafeInteger(rawId) && rawId > 0
-            ? String(rawId)
-            : "";
+      const validId = parseValidId(data);
 
       if (response.ok) {
+        if (data?.status === "updated") {
+          return {
+            status: "updated",
+            customerId: (validId || remoteCustomerId || requestId.slice(0, 8)).slice(0, 120)
+          };
+        }
         if (validId && data?.status === "existing") {
-          return { status: "existing", customerId: validId.slice(0, 120) };
+          return {
+            status: "existing",
+            customerId: validId.slice(0, 120),
+            ...(patchUnsupported ? { updateUnsupported: true } : {})
+          };
         }
         return {
           status: data?.status === "existing" ? "existing" : "created",
-          customerId: (validId || requestId.slice(0, 8)).slice(0, 120)
+          customerId: (validId || requestId.slice(0, 8)).slice(0, 120),
+          ...(patchUnsupported && data?.status === "existing" ? { updateUnsupported: true } : {})
         };
       }
 
       if (response.status === 409 && validId && data?.status === "existing") {
-        return { status: "existing", customerId: validId.slice(0, 120) };
+        return {
+          status: "existing",
+          customerId: validId.slice(0, 120),
+          ...(patchUnsupported ? { updateUnsupported: true } : {})
+        };
       }
       if (response.status === 401 || response.status === 403) {
         throw new Error("CRM rejected credentials. Please check your token and permissions.");

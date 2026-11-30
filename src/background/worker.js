@@ -109,6 +109,8 @@ async function handleCreateCustomer(msg) {
     token,
     requestId: msg.requestId,
     destination: msg.destination,
+    isUpdate: Boolean(msg.isUpdate),
+    remoteCustomerId: typeof msg.remoteCustomerId === "string" ? msg.remoteCustomerId : "",
     checkPermission: originPattern => chrome.permissions.contains({ origins: [originPattern] })
   });
 
@@ -120,6 +122,8 @@ async function handleCreateCustomer(msg) {
         customer,
         chatKey: typeof msg.chatKey === "string" ? msg.chatKey : "",
         existingCustomerId: typeof msg.existingCustomerId === "string" ? msg.existingCustomerId : "",
+        remoteId: result?.customerId || "",
+        upsert: true,
         storage: chrome.storage.local
       });
     }
@@ -161,6 +165,8 @@ async function handleLookupCustomer(msg) {
         await localAdapter.saveCustomer({
           customer: syncedCustomer,
           chatKey: typeof msg.chatKey === "string" ? msg.chatKey : "",
+          remoteId: result.customerId || "",
+          upsert: true,
           storage: chrome.storage.local
         });
       }

@@ -198,3 +198,56 @@ test("webhook CRM lookupCustomer parses existing records and handles 404/405 gra
   });
   assert.deepEqual(unsupported, { found: false, unsupported: true });
 });
+
+test("webhook CRM sends PATCH when updating and falls back cleanly to POST on 405", async () => {
+  const customer = crm.sanitizeCustomer({
+    name: "Maria",
+    whatsapp: "+34612345678",
+    company: "Iberia Trade",
+    email: "maria@iberia.es",
+    country: "西班牙",
+    inquiry: "Updated quote $17 FOB"
+  });
+
+  // Case 1: PATCH supported
+  let patchMethod = "";
+  let patchBody = null;
+  const updated = await webhookCrm.saveCustomer({
+    customer,
+    config: { endpoint: "https://crm.example.com/api/customers", authType: "bearer" },
+    token: "tok-123",
+    requestId: "22222222-2222-3333-4444-555555555555",
+    destination: "https://crm.example.com/api/customers",
+    isUpdate: true,
+    remoteCustomerId: "456",
+    fetchImpl: async (_url, init) => {
+      patchMethod = init.method;
+      patchBody = JSON.parse(init.body);
+      return { ok: true, status: 200, async json() { return { status: "updated", customer_id: 456 }; } };
+    },
+    checkPermission: async () => true
+  });
+  assert.equal(patchMethod, "PATCH");
+  assert.equal(patchBody.customer_id, "456");
+  assert.deepEqual(updated, { status: "updated", customerId: "456" });
+
+  // Case 2: PATCH returns 405 -> falls back to POST and flags updateUnsupported when POST returns existing
+  const methods = [];
+  const fallback = await webhookCrm.saveCustomer({
+    customer,
+    config: { endpoint: "https://crm.example.com/api/customers", authType: "bearer" },
+    token: "tok-123",
+    requestId: "33333333-2222-3333-4444-555555555555",
+    destination: "https://crm.example.com/api/customers",
+    isUpdate: true,
+    remoteCustomerId: "456",
+    fetchImpl: async (_url, init) => {
+      methods.push(init.method);
+      if (init.method === "PATCH") return { ok: false, status: 405, async json() { return {}; } };
+      return { ok: true, status: 200, async json() { return { status: "existing", customer_id: 456 }; } };
+    },
+    checkPermission: async () => true
+  });
+  assert.deepEqual(methods, ["PATCH", "POST"]);
+  assert.deepEqual(fallback, { status: "existing", customerId: "456", updateUnsupported: true });
+});

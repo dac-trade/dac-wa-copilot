@@ -106,6 +106,8 @@
     let lastLookedUpPhone = "";
     let lookupTimer = 0;
     let lookupSeq = 0;
+    let isUpdateMode = false;
+    let remoteCustomerId = "";
 
     function setStatus(message, tone = "info", withToast = false) {
       status.dataset.tone = tone;
@@ -148,8 +150,10 @@
             : extraInquiry
           : prevInquiry;
       fields.inquiry.value = mergedInquiry.slice(0, 4000);
+      isUpdateMode = true;
+      remoteCustomerId = existingRecord.remote_id || "";
       submit.textContent = t("customerUpdateBtn");
-      setStatus(t("customerLoadedExisting", existingRecord.customer_id), "info");
+      setStatus(t("customerLoadedExisting", remoteCustomerId || existingRecord.customer_id), "info");
     } else {
       if (chat.group) {
         setStatus(t("customerGroupNotice"), "info");
@@ -197,6 +201,9 @@
         fields.inquiry.value =
           curInq && !cloudInq.includes(curInq) ? `${cloudInq}\n${curInq}`.slice(0, 4000) : cloudInq.slice(0, 4000);
       }
+      isUpdateMode = true;
+      if (customerId) remoteCustomerId = customerId;
+      submit.textContent = t("customerUpdateBtn");
       setStatus(t("customerCloudFound", customerId || record.whatsapp), "info");
     }
 
@@ -351,6 +358,8 @@
           customer,
           chatKey: chat.group ? "" : chat.chatKey || "",
           existingCustomerId: existingRecord ? existingRecord.customer_id : "",
+          isUpdate: isUpdateMode,
+          remoteCustomerId,
           requestId
         });
         if (!reply?.ok) throw new Error(reply?.error || "Request failed.");
@@ -359,9 +368,11 @@
         const isUpdated = reply.status === "updated";
         const msg = isUpdated
           ? t("customerUpdated", reply.customerId)
-          : isExisting
-            ? t("customerExisting", reply.customerId)
-            : t("customerCreated", reply.customerId);
+          : reply.updateUnsupported
+            ? t("customerUpdateUnsupported", reply.customerId)
+            : isExisting
+              ? t("customerExisting", reply.customerId)
+              : t("customerCreated", reply.customerId);
         setStatus(msg, isExisting ? "info" : "success", true);
         submit.textContent = "✓";
         setTimeout(() => {
@@ -370,7 +381,7 @@
       } catch (error) {
         const msg = error.message || t("errDisconnected");
         setStatus(msg, "error", true);
-        submit.textContent = existingRecord && adapterId === "local" ? t("customerUpdateBtn") : t("customerSubmitBtn");
+        submit.textContent = isUpdateMode ? t("customerUpdateBtn") : t("customerSubmitBtn");
       } finally {
         busy = false;
         fieldset.disabled = complete;

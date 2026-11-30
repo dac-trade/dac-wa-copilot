@@ -32,10 +32,18 @@
     STORAGE_KEY,
     toCsv,
     toJson,
-    async saveCustomer({ customer, chatKey = "", existingCustomerId = "", storage = chrome.storage.local }) {
+    async saveCustomer({
+      customer,
+      chatKey = "",
+      existingCustomerId = "",
+      remoteId = "",
+      upsert = false,
+      storage = chrome.storage.local
+    }) {
       const data = await storage.get(STORAGE_KEY);
       const records = Array.isArray(data[STORAGE_KEY]) ? [...data[STORAGE_KEY]] : [];
       const cleanChatKey = typeof chatKey === "string" ? chatKey.trim().slice(0, 200) : "";
+      const cleanRemoteId = typeof remoteId === "string" ? remoteId.trim().slice(0, 120) : "";
 
       if (existingCustomerId) {
         const idx = records.findIndex(r => r.customer_id === existingCustomerId);
@@ -45,6 +53,7 @@
             ...prev,
             ...customer,
             customer_id: prev.customer_id,
+            ...(cleanRemoteId || prev.remote_id ? { remote_id: cleanRemoteId || prev.remote_id } : {}),
             chat_key: cleanChatKey || prev.chat_key || "",
             created_at: prev.created_at || new Date().toISOString(),
             updated_at: new Date().toISOString()
@@ -57,8 +66,25 @@
       const existingIdx = records.findIndex(r => r.whatsapp === customer.whatsapp);
       if (existingIdx !== -1) {
         const existing = records[existingIdx];
-        if (cleanChatKey && !existing.chat_key) {
-          records[existingIdx] = { ...existing, chat_key: cleanChatKey };
+        if (upsert) {
+          records[existingIdx] = {
+            ...existing,
+            ...customer,
+            customer_id: existing.customer_id,
+            ...(cleanRemoteId || existing.remote_id ? { remote_id: cleanRemoteId || existing.remote_id } : {}),
+            chat_key: cleanChatKey || existing.chat_key || "",
+            created_at: existing.created_at || new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          };
+          await storage.set({ [STORAGE_KEY]: records });
+          return { status: "updated", customerId: existing.customer_id };
+        }
+        if ((cleanChatKey && !existing.chat_key) || (cleanRemoteId && !existing.remote_id)) {
+          records[existingIdx] = {
+            ...existing,
+            ...(cleanChatKey ? { chat_key: cleanChatKey } : {}),
+            ...(cleanRemoteId ? { remote_id: cleanRemoteId } : {})
+          };
           await storage.set({ [STORAGE_KEY]: records });
         }
         return { status: "existing", customerId: existing.customer_id };
@@ -67,6 +93,7 @@
       records.push({
         customer_id: customerId,
         ...customer,
+        ...(cleanRemoteId ? { remote_id: cleanRemoteId } : {}),
         ...(cleanChatKey ? { chat_key: cleanChatKey } : {}),
         created_at: new Date().toISOString()
       });
