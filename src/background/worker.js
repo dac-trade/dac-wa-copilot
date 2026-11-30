@@ -127,6 +127,48 @@ async function handleCreateCustomer(msg) {
   return result;
 }
 
+async function handleLookupCustomer(msg) {
+  const prefs = await getPrefs();
+  if (!prefs.crmEnabled || prefs.crmAdapterId !== "webhook") {
+    return { found: false };
+  }
+  const phone = WAT.utils.normalizePhone(msg.whatsapp);
+  if (!phone) return { found: false };
+
+  const adapter = WAT.crm.get("webhook");
+  if (!adapter || typeof adapter.lookupCustomer !== "function") {
+    return { found: false };
+  }
+
+  const crmAuth = await WAT.secrets.getSecret("crmAuth", prefs.credentialStorage);
+  const endpoint = String(prefs.crmConfig?.endpoint || "").trim();
+  const token = crmAuth && crmAuth.endpoint === endpoint ? crmAuth.token : "";
+
+  const result = await adapter.lookupCustomer({
+    whatsapp: phone,
+    config: prefs.crmConfig,
+    token,
+    checkPermission: originPattern => chrome.permissions.contains({ origins: [originPattern] })
+  });
+
+  // Cache cloud CRM record locally so other features (local time pill, reopening modal) stay synced
+  if (result?.found && result.customer) {
+    try {
+      const localAdapter = WAT.crm.get("local");
+      if (localAdapter) {
+        const syncedCustomer = WAT.crm.sanitizeCustomer(result.customer);
+        await localAdapter.saveCustomer({
+          customer: syncedCustomer,
+          chatKey: typeof msg.chatKey === "string" ? msg.chatKey : "",
+          storage: chrome.storage.local
+        });
+      }
+    } catch {}
+  }
+
+  return result;
+}
+
 async function handleSummarizeChat(msg) {
   const messages = Array.isArray(msg.messages) ? msg.messages : [];
   if (messages.length === 0) {
@@ -344,6 +386,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
     else if (message.kind === "suggestReplies") task = handleSuggestReplies(message);
     else if (message.kind === "transcribeVoice") task = handleTranscribeVoice(message);
     else if (message.kind === "createCustomer") task = handleCreateCustomer(message);
+    else if (message.kind === "lookupCustomer") task = handleLookupCustomer(message);
     else return;
   } else if (isExtensionPage && message.kind === "testTranslate") {
     task = handleTranslate({

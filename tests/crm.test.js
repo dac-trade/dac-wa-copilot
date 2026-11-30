@@ -133,8 +133,68 @@ test("webhook CRM generates localized AI integration prompt matching auth mode",
   const zhBearer = webhookCrm.buildIntegrationPrompt({ authType: "bearer", locale: "zh-CN" });
   assert.match(zhBearer, /Authorization: Bearer/);
   assert.match(zhBearer, /Idempotency-Key/);
+  assert.match(zhBearer, /GET <建档接口>\?whatsapp=/);
 
   const enHeader = webhookCrm.buildIntegrationPrompt({ authType: "header", headerName: "X-CRM-Secret", locale: "en-US" });
   assert.match(enHeader, /X-CRM-Secret/);
   assert.match(enHeader, /customer_id/);
+  assert.match(enHeader, /GET <same-endpoint>\?whatsapp=/);
+});
+
+test("webhook CRM lookupCustomer parses existing records and handles 404/405 gracefully", async () => {
+  let requestedUrl = "";
+  let requestedAuth = "";
+  const fetchFound = async (url, init) => {
+    requestedUrl = url;
+    requestedAuth = init.headers.Authorization;
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          status: "existing",
+          customer_id: 456,
+          customer: {
+            name: "Maria",
+            whatsapp: "+34612345678",
+            company: "Iberia Trade",
+            email: "maria@iberia.es",
+            country: "西班牙",
+            inquiry: "Quoted $18 FOB"
+          }
+        };
+      }
+    };
+  };
+
+  const found = await webhookCrm.lookupCustomer({
+    whatsapp: "+34 612 345 678",
+    config: { endpoint: "https://crm.example.com/api/customers", authType: "bearer" },
+    token: "tok-123",
+    fetchImpl: fetchFound,
+    checkPermission: async () => true
+  });
+  assert.equal(requestedUrl, "https://crm.example.com/api/customers?whatsapp=%2B34612345678");
+  assert.equal(requestedAuth, "Bearer tok-123");
+  assert.equal(found.found, true);
+  assert.equal(found.customerId, "456");
+  assert.equal(found.customer.company, "Iberia Trade");
+
+  const notFound = await webhookCrm.lookupCustomer({
+    whatsapp: "+34612345678",
+    config: { endpoint: "https://crm.example.com/api/customers", authType: "bearer" },
+    token: "tok-123",
+    fetchImpl: async () => ({ ok: false, status: 404, async json() { return {}; } }),
+    checkPermission: async () => true
+  });
+  assert.deepEqual(notFound, { found: false });
+
+  const unsupported = await webhookCrm.lookupCustomer({
+    whatsapp: "+34612345678",
+    config: { endpoint: "https://crm.example.com/api/customers", authType: "bearer" },
+    token: "tok-123",
+    fetchImpl: async () => ({ ok: false, status: 405, async json() { return {}; } }),
+    checkPermission: async () => true
+  });
+  assert.deepEqual(unsupported, { found: false, unsupported: true });
 });

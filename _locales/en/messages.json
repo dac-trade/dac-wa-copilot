@@ -449,6 +449,21 @@
   "customerExisting": {
     "message": "Customer already exists (ID: $1)"
   },
+  "customerLookupBtn": {
+    "message": "Lookup"
+  },
+  "customerLookupLoading": {
+    "message": "Checking…"
+  },
+  "customerCloudFound": {
+    "message": "Synced existing record from Cloud CRM (ID: $1)"
+  },
+  "customerLookupNotFound": {
+    "message": "No record found in Cloud CRM for this number. Ready to create."
+  },
+  "customerLookupUnsupported": {
+    "message": "CRM endpoint does not support GET lookup yet. You can still submit normally."
+  },
   "errDisconnected": {
     "message": "Extension connection lost. Please refresh WhatsApp Web."
   },

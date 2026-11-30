@@ -45,6 +45,9 @@
       .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
       @media (max-width:460px){.grid{grid-template-columns:1fr}}
       label{display:block;margin-top:10px;font-size:12px;font-weight:600;color:var(--wat-fg)}
+      .phone-row{display:flex;align-items:center;gap:6px;margin-top:4px}
+      .phone-row input{margin-top:0;flex:1;min-width:0}
+      .lookup-btn{padding:7px 9px;font-size:12px;white-space:nowrap;flex-shrink:0}
       input,textarea{width:100%;margin-top:4px;border:1px solid var(--wat-input-border);border-radius:9px;padding:8px 10px;font:inherit;color:var(--wat-fg);background:var(--wat-input-bg);transition:border-color .15s ease,box-shadow .15s ease}
       input:focus,textarea:focus{outline:none;border-color:var(--wat-primary);box-shadow:0 0 0 3px var(--wat-ring)}
       textarea{resize:vertical}
@@ -75,7 +78,7 @@
         <p id="chatName"></p><form><fieldset>
         <div class="grid">
           <label>${t("fieldName")}<input name="name" maxlength="120"></label>
-          <label>${t("fieldWhatsapp")}<input name="whatsapp" type="tel" required placeholder="+86 / +1 ..." maxlength="36"></label>
+          <label>${t("fieldWhatsapp")}<div class="phone-row"><input name="whatsapp" type="tel" required placeholder="+86 / +1 ..." maxlength="36"><button type="button" id="lookupBtn" class="lookup-btn" hidden>${t("customerLookupBtn")}</button></div></label>
           <label>${t("fieldCompany")}<input name="company" maxlength="200"></label>
           <label>${t("fieldCountry")}<input name="country" maxlength="100"></label>
         </div>
@@ -91,6 +94,7 @@
     const fields = form.elements;
     const status = root.querySelector("#status");
     const submit = root.querySelector('[type="submit"]');
+    const lookupBtn = root.querySelector("#lookupBtn");
     const fieldset = form.querySelector("fieldset");
 
     let destination = "";
@@ -99,6 +103,9 @@
     let complete = false;
     let previousPayload = "";
     let requestId = "";
+    let lastLookedUpPhone = "";
+    let lookupTimer = 0;
+    let lookupSeq = 0;
 
     function setStatus(message, tone = "info", withToast = false) {
       status.dataset.tone = tone;
@@ -174,7 +181,80 @@
       }
     }
     syncCountryFromPhone();
-    fields.whatsapp.addEventListener("input", syncCountryFromPhone);
+    function applyCloudRecord(record, customerId) {
+      if (record.name && (!fields.name.value.trim() || fields.name.value.trim() === chat.title)) {
+        fields.name.value = record.name.slice(0, 120);
+      }
+      if (record.company) fields.company.value = record.company.slice(0, 200);
+      if (record.email) fields.email.value = record.email.slice(0, 254);
+      if (record.country) {
+        fields.country.value = record.country.slice(0, 100);
+        countryManuallyEdited = true;
+      }
+      const cloudInq = String(record.inquiry || "").trim();
+      const curInq = String(fields.inquiry.value || "").trim();
+      if (cloudInq) {
+        fields.inquiry.value =
+          curInq && !cloudInq.includes(curInq) ? `${cloudInq}\n${curInq}`.slice(0, 4000) : cloudInq.slice(0, 4000);
+      }
+      setStatus(t("customerCloudFound", customerId || record.whatsapp), "info");
+    }
+
+    async function runCloudLookup({ silent = false } = {}) {
+      if (adapterId !== "webhook" || !destination || busy || complete) return;
+      const phone = WAT.utils.normalizePhone(fields.whatsapp.value);
+      if (!phone) {
+        if (!silent) {
+          setStatus(t("errInvalidPhone"), "error");
+          fields.whatsapp.focus();
+        }
+        return;
+      }
+      if (silent && phone === lastLookedUpPhone) return;
+      lastLookedUpPhone = phone;
+      const mySeq = ++lookupSeq;
+      lookupBtn.disabled = true;
+      lookupBtn.textContent = t("customerLookupLoading");
+      try {
+        const reply = await chrome.runtime.sendMessage({
+          kind: "lookupCustomer",
+          whatsapp: phone,
+          chatKey: chat.group ? "" : chat.chatKey || ""
+        });
+        if (mySeq !== lookupSeq || !dialog.open) return;
+        if (!reply?.ok) {
+          if (!silent) setStatus(reply?.error || t("errDisconnected"), "error");
+          return;
+        }
+        if (reply.found && reply.customer) {
+          applyCloudRecord(reply.customer, reply.customerId);
+        } else if (!silent) {
+          setStatus(
+            reply.unsupported ? t("customerLookupUnsupported") : t("customerLookupNotFound"),
+            "info"
+          );
+        }
+      } catch {
+        if (!silent && mySeq === lookupSeq) setStatus(t("errDisconnected"), "error");
+      } finally {
+        if (mySeq === lookupSeq) {
+          lookupBtn.disabled = false;
+          lookupBtn.textContent = t("customerLookupBtn");
+        }
+      }
+    }
+
+    lookupBtn.onclick = event => {
+      if (event.isTrusted) runCloudLookup({ silent: false });
+    };
+
+    fields.whatsapp.addEventListener("input", () => {
+      syncCountryFromPhone();
+      clearTimeout(lookupTimer);
+      if (adapterId === "webhook" && destination && WAT.utils.normalizePhone(fields.whatsapp.value)) {
+        lookupTimer = setTimeout(() => runCloudLookup({ silent: true }), 650);
+      }
+    });
     fields.country.addEventListener("input", () => {
       countryManuallyEdited = fields.country.value.trim() !== "" && fields.country.value !== lastAutoCountry;
     });
@@ -186,6 +266,8 @@
       if (busy) event.preventDefault();
     };
     dialog.onclose = () => {
+      clearTimeout(lookupTimer);
+      lookupSeq++;
       try {
         chrome.storage.onChanged.removeListener(onSettings);
       } catch {}
@@ -208,12 +290,14 @@
         destination = "local";
         root.querySelector("#destination").textContent = t("customerTargetLocal");
         submit.disabled = busy || complete;
+        lookupBtn.hidden = true;
       } else {
         destination = endpoint || "";
         root.querySelector("#destination").textContent = destination
           ? t("customerTargetWebhook", destination)
           : t("customerNotConfigured");
         submit.disabled = !destination || busy || complete;
+        lookupBtn.hidden = !destination;
       }
     }
 
@@ -295,6 +379,9 @@
     };
 
     dialog.showModal();
+    if (!existingRecord && adapterId === "webhook" && destination && WAT.utils.normalizePhone(fields.whatsapp.value)) {
+      runCloudLookup({ silent: true });
+    }
   }
 
   WAT.openCustomerForm = openCustomerForm;

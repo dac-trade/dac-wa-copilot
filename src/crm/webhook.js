@@ -60,10 +60,15 @@
         '- 已有客户：返回 HTTP `200` 或 `409` + `{"status":"existing","customer_id":"C123"}`。',
         "- 错误码：`401/403`（令牌无效或无权限）、`400/422`（字段校验失败）、`409`（数据冲突）。",
         "",
-        "### 3. 完成后请告诉我",
+        "### 3. 云端查档回填（多电脑同步 · 强烈建议支持）",
+        "- 同一个 HTTPS 地址支持 `GET <建档接口>?whatsapp=<URL编码后的E.164号码>`，复用相同认证请求头，在当前令牌员工权限范围内按规范化 `whatsapp` 号码查询。",
+        '- 查到客户：返回 HTTP `200` + `{"status":"existing","customer_id":"C123","customer":{"name":"Alex","whatsapp":"+12025550123","company":"Example Trading","email":"alex@example.com","country":"美国","inquiry":"..."}}`。',
+        '- 未查到：返回 HTTP `404` 或 HTTP `200` + `{"status":"not_found"}`。',
+        "",
+        "### 4. 完成后请告诉我",
         "1) 最终可填进插件的 HTTPS 接口地址；",
         "2) 获取或签发访问令牌的方式；",
-        "3) 如需字段映射，给出对应的自定义 JSON 模板，并补充接口自动化测试（覆盖新建、查重、幂等重试、401、400）。"
+        "3) 如需字段映射，给出对应的自定义 JSON 模板，并补充接口自动化测试（覆盖新建、查重、幂等重试、GET 查档命中/未命中、401、400）。"
       ].join("\n");
     }
 
@@ -94,9 +99,63 @@
       '- Existing: HTTP `200` or `409` + `{"status":"existing","customer_id":"C123"}`.',
       "- Errors: `401/403` (auth/permission), `400/422` (validation), `409` (conflict).",
       "",
-      "### 3. Deliverables",
-      "Provide the final HTTPS endpoint URL, how to obtain the token, any optional JSON payload template, and automated tests covering created, existing, idempotent retry, 401, and 400."
+      "### 3. Cloud Lookup & Auto-Fill (Multi-Device Sync · Recommended)",
+      "- Support `GET <same-endpoint>?whatsapp=<url-encoded E.164>` using the same auth header, scoped to the token owner's permissions.",
+      '- Found: HTTP `200` + `{"status":"existing","customer_id":"C123","customer":{"name":"Alex","whatsapp":"+12025550123","company":"Example Trading","email":"alex@example.com","country":"United States","inquiry":"..."}}`.',
+      '- Not found: HTTP `404` or HTTP `200` + `{"status":"not_found"}`.',
+      "",
+      "### 4. Deliverables",
+      "Provide the final HTTPS endpoint URL, how to obtain the token, any optional JSON payload template, and automated tests covering created, existing, idempotent retry, GET lookup found/not_found, 401, and 400."
     ].join("\n");
+  }
+
+  function buildAuthHeaders(config, token, extra = {}) {
+    const authType = config?.authType || "bearer";
+    const headers = { ...extra };
+    if (authType === "bearer") {
+      if (!token) throw new Error("Please enter the Bearer token in CRM Settings.");
+      headers.Authorization = `Bearer ${token}`;
+    } else if (authType === "header") {
+      const headerName = String(config?.headerName || "").trim();
+      if (!/^[a-zA-Z0-9-]+$/.test(headerName)) {
+        throw new Error("Invalid custom auth header name in CRM Settings.");
+      }
+      if (!token) throw new Error("Please enter the secret token in CRM Settings.");
+      headers[headerName] = token;
+    }
+    return headers;
+  }
+
+  function extractLookupCustomer(data, fallbackPhone) {
+    if (!data || typeof data !== "object") return null;
+    if (data.found === false || data.status === "not_found" || data.customer === null) return null;
+    const rawId = data.customer_id ?? data.id ?? data.recordId ?? data.customer?.customer_id ?? data.customer?.id;
+    const customerId =
+      typeof rawId === "string"
+        ? rawId.trim()
+        : Number.isSafeInteger(rawId) && rawId > 0
+          ? String(rawId)
+          : "";
+    const src = data.customer && typeof data.customer === "object" ? data.customer : data;
+    const hasIdentity = Boolean(
+      customerId ||
+        data.found === true ||
+        data.status === "existing" ||
+        (src && (src.name || src.company || src.email || src.inquiry))
+    );
+    if (!hasIdentity) return null;
+    return {
+      found: true,
+      customerId: customerId.slice(0, 120),
+      customer: {
+        name: String(src.name || "").trim().slice(0, 120),
+        whatsapp: WAT.utils.normalizePhone(src.whatsapp || fallbackPhone) || fallbackPhone,
+        company: String(src.company || "").trim().slice(0, 200),
+        email: String(src.email || "").trim().slice(0, 254),
+        country: String(src.country || "").trim().slice(0, 100),
+        inquiry: String(src.inquiry || "").trim().slice(0, 4000)
+      }
+    };
   }
 
   const adapter = {
@@ -105,6 +164,47 @@
     nameKey: "crmAdapterWebhook",
     renderPayloadTemplate,
     buildIntegrationPrompt,
+    async lookupCustomer({ whatsapp, config, token, fetchImpl = fetch, checkPermission }) {
+      const phone = WAT.utils.normalizePhone(whatsapp);
+      if (!phone) return { found: false };
+      const endpoint = String(config?.endpoint || "").trim();
+      if (!endpoint) return { found: false };
+      const baseUrl = WAT.utils.validateEndpointUrl(endpoint, { allowLocalHttp: false });
+      if (typeof checkPermission === "function") {
+        const granted = await checkPermission(baseUrl.origin + "/*");
+        if (!granted) throw new Error("Host permission missing for CRM endpoint. Please re-save in Settings.");
+      }
+
+      const lookupUrl = new URL(baseUrl.href);
+      lookupUrl.searchParams.set("whatsapp", phone);
+      const headers = buildAuthHeaders(config, token, { Accept: "application/json" });
+
+      let response;
+      try {
+        response = await fetchImpl(lookupUrl.href, {
+          method: "GET",
+          credentials: "omit",
+          redirect: "error",
+          signal: AbortSignal.timeout(10000),
+          headers
+        });
+      } catch {
+        throw new Error("Could not reach CRM for lookup. Please check network.");
+      }
+
+      if (response.status === 404) return { found: false };
+      if (response.status === 405 || response.status === 501) return { found: false, unsupported: true };
+      if (response.status === 401 || response.status === 403) {
+        throw new Error("CRM rejected credentials. Please check your token and permissions.");
+      }
+      if (!response.ok) {
+        throw new Error(`CRM lookup returned HTTP ${response.status}.`);
+      }
+
+      const data = await response.json().catch(() => null);
+      const parsed = extractLookupCustomer(data, phone);
+      return parsed || { found: false };
+    },
     async saveCustomer({ customer, config, token, requestId, destination, fetchImpl = fetch, checkPermission }) {
       const endpoint = String(config?.endpoint || "").trim();
       if (!endpoint) throw new Error("Please configure a CRM Webhook endpoint in Settings.");
@@ -117,22 +217,10 @@
         if (!granted) throw new Error("Host permission missing for CRM endpoint. Please re-save in Settings.");
       }
 
-      const authType = config?.authType || "bearer";
-      const headers = {
+      const headers = buildAuthHeaders(config, token, {
         "Content-Type": "application/json",
         "Idempotency-Key": requestId
-      };
-      if (authType === "bearer") {
-        if (!token) throw new Error("Please enter the Bearer token in CRM Settings.");
-        headers.Authorization = `Bearer ${token}`;
-      } else if (authType === "header") {
-        const headerName = String(config?.headerName || "").trim();
-        if (!/^[a-zA-Z0-9-]+$/.test(headerName)) {
-          throw new Error("Invalid custom auth header name in CRM Settings.");
-        }
-        if (!token) throw new Error("Please enter the secret token in CRM Settings.");
-        headers[headerName] = token;
-      }
+      });
 
       const template = String(config?.payloadTemplate || "").trim();
       const payload = template ? renderPayloadTemplate(template, customer) : customer;

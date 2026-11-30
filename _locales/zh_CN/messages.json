@@ -449,6 +449,21 @@
   "customerExisting": {
     "message": "此客户已有档案，编号 $1"
   },
+  "customerLookupBtn": {
+    "message": "云端查档"
+  },
+  "customerLookupLoading": {
+    "message": "查询中…"
+  },
+  "customerCloudFound": {
+    "message": "已从云端 CRM 同步档案（编号 $1）并自动回填"
+  },
+  "customerLookupNotFound": {
+    "message": "云端 CRM 暂未查到此号码，可直接确认建档。"
+  },
+  "customerLookupUnsupported": {
+    "message": "当前 CRM 接口尚未启用 GET 查档，可直接提交建档。"
+  },
   "errDisconnected": {
     "message": "扩展连接已中断，请刷新 WhatsApp 网页。"
   },
