@@ -5,6 +5,7 @@
     const { t } = WAT.i18n;
     const wa = WAT.wa;
     const hosts = new Set();
+    const shadowCopy = wa.createShadowCopyController();
 
     const THEME_CSS = `
       :host{
@@ -91,6 +92,7 @@
       applyTheme(host);
       hosts.add(host);
       const shadowRoot = host.attachShadow({ mode: "closed" });
+      shadowCopy.register(host, shadowRoot);
       const style = document.createElement("style");
       style.textContent = THEME_CSS + css;
       shadowRoot.innerHTML = markup;

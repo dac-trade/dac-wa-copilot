@@ -407,6 +407,189 @@
     throw new Error("未能捕获语音音频流。请先手动点一下播放键加载该语音，再点「转文字并翻译」。");
   }
 
+  function getShadowSelectionText(shadowRoot, win = typeof window !== "undefined" ? window : null, doc = typeof document !== "undefined" ? document : null) {
+    if (!shadowRoot) return "";
+
+    const active = shadowRoot.activeElement;
+    if (
+      active &&
+      (active.tagName === "TEXTAREA" || (active.tagName === "INPUT" && active.type !== "password")) &&
+      typeof active.selectionStart === "number" &&
+      typeof active.selectionEnd === "number" &&
+      active.selectionEnd > active.selectionStart
+    ) {
+      return String(active.value || "").slice(active.selectionStart, active.selectionEnd);
+    }
+
+    if (typeof shadowRoot.getSelection === "function") {
+      try {
+        const sel = shadowRoot.getSelection();
+        if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
+          const anchorRoot = sel.anchorNode?.getRootNode?.();
+          const focusRoot = sel.focusNode?.getRootNode?.();
+          if (anchorRoot === shadowRoot && focusRoot === shadowRoot) {
+            const text = sel.toString() || sel.getRangeAt?.(0)?.toString?.() || "";
+            if (text) return text;
+          }
+        }
+      } catch {}
+    }
+
+    const docSel = win?.getSelection?.();
+    if (docSel && typeof docSel.getComposedRanges === "function") {
+      let ranges = null;
+      try {
+        ranges = docSel.getComposedRanges({ shadowRoots: [shadowRoot] });
+      } catch {
+        try {
+          ranges = docSel.getComposedRanges(shadowRoot);
+        } catch {}
+      }
+      if (Array.isArray(ranges) && ranges.length > 0 && typeof doc?.createRange === "function") {
+        const parts = [];
+        for (const sr of ranges) {
+          if (!sr || sr.collapsed) continue;
+          const startRoot = sr.startContainer?.getRootNode?.();
+          const endRoot = sr.endContainer?.getRootNode?.();
+          if (startRoot === shadowRoot && endRoot === shadowRoot) {
+            try {
+              const range = doc.createRange();
+              range.setStart(sr.startContainer, sr.startOffset);
+              range.setEnd(sr.endContainer, sr.endOffset);
+              const text = range.toString();
+              if (text) parts.push(text);
+            } catch {}
+          }
+        }
+        if (parts.length) return parts.join("\n");
+      }
+    }
+
+    return "";
+  }
+
+  function isCopyShortcut(event) {
+    if (!event || event.isComposing) return false;
+    const hasPrimaryModifier = Boolean(event.metaKey) !== Boolean(event.ctrlKey);
+    if (!hasPrimaryModifier || event.altKey || event.shiftKey) return false;
+    return event.code === "KeyC" || String(event.key || "").toLowerCase() === "c";
+  }
+
+  function createShadowCopyController({
+    win = typeof window !== "undefined" ? window : null,
+    doc = typeof document !== "undefined" ? document : null,
+    clipboard = typeof navigator !== "undefined" ? navigator.clipboard : null,
+    setTimer = typeof setTimeout === "function" ? setTimeout : null
+  } = {}) {
+    const hosts = new Set();
+    const rootsByHost = new WeakMap();
+    const handledCopyEvents = new WeakSet();
+    let lastActiveHost = null;
+    let copySeq = 0;
+
+    function findSelectedText(eventTarget, preferredRoot = null) {
+      if (preferredRoot) {
+        const text = getShadowSelectionText(preferredRoot, win, doc);
+        if (text) return text;
+      }
+      if (eventTarget && rootsByHost.has(eventTarget)) {
+        const text = getShadowSelectionText(rootsByHost.get(eventTarget), win, doc);
+        if (text) return text;
+      }
+      if (lastActiveHost) {
+        if (lastActiveHost.isConnected === false) {
+          hosts.delete(lastActiveHost);
+          lastActiveHost = null;
+        } else if (rootsByHost.has(lastActiveHost)) {
+          const text = getShadowSelectionText(rootsByHost.get(lastActiveHost), win, doc);
+          if (text) return text;
+        }
+      }
+      for (const host of hosts) {
+        if (host.isConnected === false) {
+          hosts.delete(host);
+          continue;
+        }
+        const text = getShadowSelectionText(rootsByHost.get(host), win, doc);
+        if (text) return text;
+      }
+      return "";
+    }
+
+    function writeClipboardFallback(text) {
+      try {
+        clipboard?.writeText?.(text)?.catch?.(() => {});
+      } catch {}
+    }
+
+    function handleCopyEvent(event, preferredRoot = null) {
+      if (!event || handledCopyEvents.has(event)) return false;
+      const text = findSelectedText(event.target, preferredRoot);
+      if (!text) return false;
+      handledCopyEvents.add(event);
+      copySeq++;
+      if (event.clipboardData && typeof event.clipboardData.setData === "function") {
+        event.clipboardData.setData("text/plain", text);
+      } else {
+        writeClipboardFallback(text);
+      }
+      event.preventDefault?.();
+      if (typeof event.stopImmediatePropagation === "function") {
+        event.stopImmediatePropagation();
+      } else {
+        event.stopPropagation?.();
+      }
+      return true;
+    }
+
+    function handleKeyDown(event) {
+      if (!isCopyShortcut(event)) return false;
+      const text = findSelectedText(event.target);
+      if (!text) return false;
+      const seqBefore = copySeq;
+      if (event.defaultPrevented) {
+        writeClipboardFallback(text);
+        return true;
+      }
+      event.stopPropagation?.();
+      if (typeof setTimer === "function") {
+        setTimer(() => {
+          if (copySeq !== seqBefore) return;
+          writeClipboardFallback(text);
+        }, 60);
+      }
+      return true;
+    }
+
+    const onWindowCopy = event => handleCopyEvent(event);
+    const onWindowKeyDown = event => handleKeyDown(event);
+
+    win?.addEventListener?.("copy", onWindowCopy, true);
+    win?.addEventListener?.("keydown", onWindowKeyDown, true);
+
+    function register(host, shadowRoot) {
+      if (!host || !shadowRoot) return;
+      hosts.add(host);
+      rootsByHost.set(host, shadowRoot);
+      const markActive = () => {
+        lastActiveHost = host;
+      };
+      shadowRoot.addEventListener?.("pointerdown", markActive, true);
+      shadowRoot.addEventListener?.("mousedown", markActive, true);
+      shadowRoot.addEventListener?.("focusin", markActive, true);
+      shadowRoot.addEventListener?.("copy", event => handleCopyEvent(event, shadowRoot));
+    }
+
+    function dispose() {
+      win?.removeEventListener?.("copy", onWindowCopy, true);
+      win?.removeEventListener?.("keydown", onWindowKeyDown, true);
+      hosts.clear();
+      lastActiveHost = null;
+    }
+
+    return { register, handleCopyEvent, handleKeyDown, findSelectedText, dispose };
+  }
+
   WAT.wa = {
     OWN_ATTR,
     SELECTORS,
@@ -422,7 +605,10 @@
     getRecentMessages,
     replaceEditorText,
     voiceAnchorOf,
-    captureVoiceAudio
+    captureVoiceAudio,
+    getShadowSelectionText,
+    isCopyShortcut,
+    createShadowCopyController
   };
 
   if (typeof module !== "undefined" && module.exports) {
