@@ -6,13 +6,42 @@
     const wa = WAT.wa;
 
     const css = `@keyframes watFadeIn{from{opacity:0;transform:translateY(-2px)}to{opacity:1;transform:none}}
-      :host{display:block;clear:both;margin:4px 0 2px;font:12px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
-      button{border:0;border-radius:999px;background:var(--wat-chip-bg);color:var(--wat-chip-fg);padding:2px 9px;font-size:11.5px;font-weight:600;letter-spacing:0.01em}
+      :host{display:block;clear:both;margin:4px 0 2px;font:12px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-user-select:text;user-select:text}
+      .controls{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+      button{border:0;border-radius:999px;background:var(--wat-chip-bg);color:var(--wat-chip-fg);padding:2px 9px;font-size:11.5px;font-weight:600;letter-spacing:0.01em;-webkit-user-select:none;user-select:none}
       button:hover:not(:disabled){background:var(--wat-chip-hover)}
       button:disabled{opacity:.6;cursor:default}
-      output{display:block;margin:5px 0 2px;padding:6px 10px;border-inline-start:2.5px solid var(--wat-accent);background:var(--wat-out-bg);color:var(--wat-out-fg);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font-size:13.5px;line-height:1.5;border-radius:0 8px 8px 0;animation:watFadeIn .16s ease}
+      .copy-btn[hidden]{display:none}
+      output{display:block;margin:5px 0 2px;padding:6px 10px;border-inline-start:2.5px solid var(--wat-accent);background:var(--wat-out-bg);color:var(--wat-out-fg);white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;cursor:text;font-size:13.5px;line-height:1.5;border-radius:0 8px 8px 0;animation:watFadeIn .16s ease}
+      output *{-webkit-user-select:text;user-select:text;cursor:text}
       output:empty{display:none}
       .voice-orig{display:block;font-size:12px;color:var(--wat-muted);margin-bottom:4px;padding-bottom:4px;border-bottom:1px dashed var(--wat-border)}`;
+
+    function makeSelectable(host, out) {
+      host.style.userSelect = "text";
+      host.style.webkitUserSelect = "text";
+      for (const type of ["mousedown", "pointerdown", "mouseup", "click", "dblclick", "contextmenu", "selectstart", "copy"]) {
+        out.addEventListener(type, e => e.stopPropagation());
+      }
+    }
+
+    function wireCopyButton(copyBtn, getText) {
+      let resetTimer = 0;
+      copyBtn.onclick = async event => {
+        if (!event.isTrusted) return;
+        event.stopPropagation();
+        const text = String(getText() || "").trim();
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+          copyBtn.textContent = t("panelCopied");
+          clearTimeout(resetTimer);
+          resetTimer = setTimeout(() => {
+            copyBtn.textContent = t("panelCopy");
+          }, 1500);
+        } catch {}
+      };
+    }
 
     const rows = new Map();
     const visible = new Set();
@@ -58,9 +87,11 @@
         entry.result = result;
         entry.out.textContent = result;
         entry.button.textContent = t("btnHideTranslation");
+        if (entry.copyBtn) entry.copyBtn.hidden = !result;
       } catch (error) {
         entry.out.textContent = error.message;
         entry.button.textContent = t("btnRetry");
+        if (entry.copyBtn) entry.copyBtn.hidden = true;
       } finally {
         entry.button.disabled = false;
       }
@@ -131,9 +162,11 @@
         entry.voiceResult = { transcript: reply.transcript || "", translation: reply.translation || "" };
         renderVoiceResult(entry.out, entry.voiceResult);
         entry.button.textContent = t("btnHideTranslation");
+        if (entry.copyBtn) entry.copyBtn.hidden = false;
       } catch (error) {
         entry.out.textContent = error.message || t("errDisconnected");
         entry.button.textContent = t("btnRetry");
+        if (entry.copyBtn) entry.copyBtn.hidden = true;
       } finally {
         entry.button.disabled = false;
       }
@@ -166,12 +199,15 @@
         const { root, host } = ui(
           null,
           css,
-          `<button type="button">${t("btnTranslate")}</button><output dir="auto" aria-live="polite"></output>`
+          `<div class="controls"><button type="button" class="toggle-btn">${t("btnTranslate")}</button><button type="button" class="copy-btn" hidden>${t("panelCopy")}</button></div><output dir="auto" aria-live="polite"></output>`
         );
         body.after(host);
-        const button = root.querySelector("button");
+        const button = root.querySelector(".toggle-btn");
+        const copyBtn = root.querySelector(".copy-btn");
         const out = root.querySelector("output");
-        const entry = { kind: "text", row, host, body, source, id, direction, button, out, tried: false, result: "" };
+        makeSelectable(host, out);
+        const entry = { kind: "text", row, host, body, source, id, direction, button, copyBtn, out, tried: false, result: "" };
+        wireCopyButton(copyBtn, () => entry.result || out.textContent);
         rows.set(row, entry);
         observed.set(body, entry);
         viewport.observe(body);
@@ -184,6 +220,7 @@
           }
           out.textContent = out.textContent ? "" : entry.result;
           button.textContent = out.textContent ? t("btnHideTranslation") : t("btnShowTranslation");
+          copyBtn.hidden = !out.textContent;
         };
         return;
       }
@@ -201,12 +238,15 @@
       const { root, host } = ui(
         null,
         css,
-        `<button type="button">${t("btnTranscribeVoice")}</button><output dir="auto" aria-live="polite"></output>`
+        `<div class="controls"><button type="button" class="toggle-btn">${t("btnTranscribeVoice")}</button><button type="button" class="copy-btn" hidden>${t("panelCopy")}</button></div><output dir="auto" aria-live="polite"></output>`
       );
       voiceAnchor.after(host);
-      const button = root.querySelector("button");
+      const button = root.querySelector(".toggle-btn");
+      const copyBtn = root.querySelector(".copy-btn");
       const out = root.querySelector("output");
-      const entry = { kind: "voice", row, host, body: voiceAnchor, source: "", id, direction: "", button, out, tried: true, voiceResult: null };
+      makeSelectable(host, out);
+      const entry = { kind: "voice", row, host, body: voiceAnchor, source: "", id, direction: "", button, copyBtn, out, tried: true, voiceResult: null };
+      wireCopyButton(copyBtn, () => entry.voiceResult?.translation || entry.voiceResult?.transcript || out.textContent);
       rows.set(row, entry);
       button.onclick = event => {
         if (!event.isTrusted) return;
@@ -218,9 +258,11 @@
         if (out.textContent) {
           out.textContent = "";
           button.textContent = t("btnShowTranslation");
+          copyBtn.hidden = true;
         } else {
           renderVoiceResult(out, entry.voiceResult);
           button.textContent = t("btnHideTranslation");
+          copyBtn.hidden = false;
         }
       };
     }

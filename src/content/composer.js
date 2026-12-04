@@ -29,7 +29,7 @@
       .preview{border-top:1px solid var(--wat-border);background:var(--wat-surface);padding:8px 14px 8px 12px;gap:10px;flex-wrap:nowrap;width:100%;max-width:100%;box-sizing:border-box}
       .preview[hidden],[hidden]{display:none!important}
       .preview #apply{flex-shrink:0;white-space:nowrap}
-      output{flex:1;min-width:0;max-height:16vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font-size:13.5px;line-height:1.5;color:var(--wat-fg);padding-inline-start:8px;border-inline-start:2.5px solid var(--wat-accent)}`;
+      output{flex:1;min-width:0;max-height:16vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;cursor:text;font-size:13.5px;line-height:1.5;color:var(--wat-fg);padding-inline-start:8px;border-inline-start:2.5px solid var(--wat-accent)}`;
 
     const BRAND_SVG = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0d1118"/><path d="M20.2 8.5H12.8L7.5 13.8V18.2L12.8 23.5H20.8L24.5 19.8V18.2H21.4L19.1 20.5H14.1L10.5 16.9V15.1L14.1 11.5H18.4L20.2 8.5Z" fill="#ffffff"/><path d="M19.8 11.5L22.3 8.5H25V13.8L22.2 16.6V11.5H19.8Z" fill="#f15a24"/></svg>`;
 
@@ -57,6 +57,11 @@
     const customerButton = q("#customer");
     const localTimeEl = q("#localTime");
     const output = q("output");
+    host.style.userSelect = "text";
+    host.style.webkitUserSelect = "text";
+    for (const type of ["mousedown", "pointerdown", "mouseup", "click", "dblclick", "contextmenu", "selectstart", "copy"]) {
+      output.addEventListener(type, e => e.stopPropagation());
+    }
 
     let editor = null;
     let chat = "";
